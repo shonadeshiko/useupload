@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>東京都 緑地の価値と開発リスク（試作）</title>
+<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
+<script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+<style>
+:root { --bg:#fff; --fg:#1f2328; --muted:#5b636e; --line:#d0d7de; --panel:rgba(255,255,255,.96); --accent:#1a7f37; }
+@media (prefers-color-scheme: dark) { :root { --bg:#0d1117; --fg:#e6edf3; --muted:#9aa4af; --line:#30363d; --panel:rgba(22,27,34,.96); --accent:#3fb950; } }
+html,body { margin:0; height:100%; background:var(--bg); color:var(--fg); font-family:"Hiragino Sans","Yu Gothic UI","Meiryo",sans-serif; }
+#map { position:absolute; inset:0; }
+#panel { position:absolute; top:10px; left:10px; width:340px; max-height:calc(100% - 20px); overflow:auto; background:var(--panel);
+  border:1px solid var(--line); border-radius:8px; padding:12px 14px; box-sizing:border-box; font-size:13px; line-height:1.55; }
+h1 { font-size:15px; margin:0 0 4px; }
+.sub { color:var(--muted); font-size:12px; margin:0 0 8px; }
+.tabs { display:flex; flex-wrap:wrap; gap:4px; margin:8px 0; }
+.tabs button, .seg button { border:1px solid var(--line); background:transparent; color:var(--fg); border-radius:6px; padding:4px 8px; font-size:12px; cursor:pointer; }
+.tabs button[aria-pressed="true"], .seg button[aria-pressed="true"] { background:var(--accent); color:#fff; border-color:var(--accent); }
+.seg { display:flex; gap:4px; margin:6px 0; align-items:center; flex-wrap:wrap; }
+.seg span { color:var(--muted); font-size:12px; margin-right:4px; }
+.lg { display:flex; align-items:center; gap:6px; font-size:12px; margin:2px 0; }
+.sw { width:16px; height:12px; border:1px solid rgba(0,0,0,.15); flex:none; }
+.desc { font-size:12px; margin:6px 0 8px; }
+.stats { border-top:1px solid var(--line); margin-top:8px; padding-top:8px; font-size:12px; }
+.stats b { font-variant-numeric:tabular-nums; }
+.note { color:var(--muted); font-size:11px; margin-top:8px; }
+label.chk { font-size:12px; display:flex; gap:6px; align-items:center; margin:6px 0; }
+#toggle { display:none; }
+@media (max-width:600px) {
+  #panel { top:auto; bottom:0; left:0; right:0; width:auto; max-height:45%; border-radius:8px 8px 0 0; }
+}
+.maplibregl-popup-content { color:#1f2328; font-size:12px; line-height:1.5; }
+</style>
+</head>
+<body>
+<div id="map"></div>
+<div id="panel">
+  <h1>東京都 緑地の「価値」と「失われる見込み」</h1>
+  <p class="sub">生物多様性クレジットの追加性を考えるための試作（標準2分の1メッシュ 500m、島嶼除く）</p>
+  <div class="tabs" id="tabs">
+    <button data-k="stock">① 価値（ストック）</button>
+    <button data-k="loss">② 失われる見込み</button>
+    <button data-k="p">③ 開発確率 P</button>
+    <button data-k="cmp">④ ①と②のずれ</button>
+  </div>
+  <div class="seg" id="def"><span>開発の定義</span>
+    <button data-v="veg">緑地から（裸地を除く）</button>
+    <button data-v="all">裸地を含む</button>
+  </div>
+  <label class="chk"><input type="checkbox" id="ev"> 実際に開発が起きたメッシュ（2020→2024）</label>
+  <div class="desc" id="desc"></div>
+  <div id="legend"></div>
+  <div class="stats" id="stats"></div>
+  <div class="note">
+    価値は InVEST の生息地質（HQ）×自然・半自然の面積（HQ 面積、ha）。HQ の係数は仮置き。
+    失われる見込み＝開発確率 P × 開発されたときの面積 × 1ha あたりの HQ（4年間、その場の分のみ、周辺への波及は含まない）。
+    P は1都3県の 2020→2024 の変化で学習した勾配ブースティング。IAPB 追加性基準案（COP17 意見募集版）の BaU の考え方を試しに当てたもので、確定した評価ではない。
+    個人の研究の試作で、国・JAXA・その他のデータ提供機関が作成したものではありません。土地の取引や開発の判断には使わないでください。
+  </div>
+  <details class="note">
+    <summary>出典と利用条件</summary>
+    <ul style="padding-left:1.2em;margin:4px 0">
+      <li>提供：高解像度土地利用土地被覆図 v25.04・v16.09（JAXA）。<a href="https://earth.jaxa.jp/ja/data/policy/">JAXA 研究データ等の利用条件</a></li>
+      <li>「国土数値情報（都市地域 A09 2018・用途地域 A29 2019・自然公園地域 A10 2015・自然保全地域 A11 2015・農業地域 A12 2015・鉄道 N02 2023・地価公示 L01 2020・行政区域 N03 2025）」（国土交通省）（<a href="https://nlftp.mlit.go.jp/ksj/">https://nlftp.mlit.go.jp/ksj/</a>）を加工して作成</li>
+      <li>「平成27年国勢調査・令和2年国勢調査 地域メッシュ統計（500m）」（総務省統計局、<a href="https://www.e-stat.go.jp/">政府統計の総合窓口 e-Stat</a>）を加工して作成</li>
+      <li>produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved. The organisations in charge of the Copernicus programme by law or by delegation do not incur any liability for any use of the Copernicus WorldDEM-30.</li>
+      <li>生息地質：InVEST Habitat Quality（Natural Capital Project）で算出。脅威・感受性の係数は仮置き</li>
+      <li>背景地図：<a href="https://maps.gsi.go.jp/development/ichiran.html">地理院タイル</a>（淡色地図）。Shoreline data is derived from: United States. National Imagery and Mapping Agency. "Vector Map Level 0 (VMAP0)." Bethesda, MD: Denver, CO: The Agency; USGS Information Services, 1997.</li>
+    </ul>
+  </details>
+</div>
+<script>
+const DATA = "bau_tokyo_data/";
+const PAL = {
+  stock: { col:"hq_stock_ha", breaks:[0.5,2,5,10,20], colors:["#f7fcf5","#c7e9c0","#74c476","#31a354","#006d2c","#00441b"],
+    unit:"HQ 面積（ha）", labels:["0.5 未満","0.5〜2","2〜5","5〜10","10〜20","20 以上"],
+    desc:"メッシュの中にある生息地の量と質。クレジットの「中身」の大きさにあたる。山地で大きい。" },
+  loss: { colOf:d=>"loss_hq_"+d+"_ha", breaks:[0.0001,0.001,0.01,0.05,0.2], colors:["#fff5eb","#fdd0a2","#fdae6b","#f16913","#d94801","#7f2704"],
+    unit:"4年間に失われる見込みの HQ 面積（ha）", labels:["0.0001 未満","0.0001〜0.001","0.001〜0.01","0.01〜0.05","0.05〜0.2","0.2 以上"],
+    desc:"保全しなかった場合（BaU）に 4 年で失われると見込まれる量。保全による追加性（回避できる損失）の大きさにあたる。" },
+  p: { colOf:d=>"P_"+d, breaks:[0.0001,0.001,0.01,0.05,0.2], colors:["#f2f0f7","#dadaeb","#bcbddc","#9e9ac8","#6a51a3","#3f007d"],
+    unit:"4年間に開発が起きる確率", labels:["0.01% 未満","0.01〜0.1%","0.1〜1%","1〜5%","5〜20%","20% 以上"],
+    desc:"500m メッシュで、緑系から市街地への持続した転換が 1ha 以上かつ 4% 以上起きる確率。灰色は対象外（緑 5ha 未満、市街地 9 割超など）。" },
+  cmp: { desc:"①の上位1割と②の上位1割を重ねたもの。価値の高い所と、失われる見込みの高い所がどれだけ重なるかを見る。" }
+};
+const CMP = [["両方で上位1割","#7b3294"],["価値だけ上位1割","#1b7837"],["失われる見込みだけ上位1割","#e66101"],["どちらでもない","rgba(0,0,0,0)"]];
+let state = { tab:"cmp", def:"veg", ev:true, summary:null };
+
+const map = new maplibregl.Map({ container:"map", center:[139.30,35.70], zoom:9, minZoom:7, maxZoom:15, hash:true,
+  style:{ version:8, sources:{ gsi:{ type:"raster", tiles:["https://cyberjapandata.gsi.go.jp/xyz/pale/{z}/{x}/{y}.png"], tileSize:256, maxzoom:18,
+    attribution:'<a href="https://maps.gsi.go.jp/development/ichiran.html">地理院タイル</a> | 提供：高解像度土地利用土地被覆図（JAXA） | 国土数値情報（国土交通省）・国勢調査 地域メッシュ統計（総務省統計局）を加工して作成 | produced using Copernicus WorldDEM-30 | 詳細は左の「出典と利用条件」' } },
+    layers:[{ id:"gsi", type:"raster", source:"gsi" }] } });
+map.addControl(new maplibregl.NavigationControl(), "top-right");
+map.addControl(new maplibregl.ScaleControl({ unit:"metric" }), "bottom-right");
+
+function stepExpr(col, breaks, colors) {
+  const e = ["step", ["coalesce", ["get", col], 0], colors[0]];
+  breaks.forEach((b,i)=>{ e.push(b, colors[i+1]); });
+  return e;
+}
+function fillColor() {
+  const t = state.tab, P = PAL[t];
+  if (t === "cmp") {
+    const L = "top10_loss_hq_"+state.def+"_ha";
+    return ["case",
+      ["all", ["==",["get","top10_hq_stock_ha"],1], ["==",["get",L],1]], CMP[0][1],
+      ["==",["get","top10_hq_stock_ha"],1], CMP[1][1],
+      ["==",["get",L],1], CMP[2][1], CMP[3][1]];
+  }
+  const col = P.col || P.colOf(state.def);
+  const base = stepExpr(col, P.breaks, P.colors);
+  return t === "p" ? ["case", ["==",["get","risk_set"],1], base, "#bbbbbb"] : base;
+}
+const fmt = (v,d=2)=> (v===null||v===undefined)?"—":Number(v).toLocaleString("ja-JP",{maximumFractionDigits:d});
+function render() {
+  document.querySelectorAll("#tabs button").forEach(b=>b.setAttribute("aria-pressed", b.dataset.k===state.tab));
+  document.querySelectorAll("#def button").forEach(b=>b.setAttribute("aria-pressed", b.dataset.v===state.def));
+  document.getElementById("def").style.opacity = state.tab==="stock" ? .4 : 1;
+  const P = PAL[state.tab];
+  document.getElementById("desc").textContent = P.desc;
+  const lg = state.tab==="cmp" ? CMP.slice(0,3).map(([t,c])=>`<div class="lg"><span class="sw" style="background:${c}"></span>${t}</div>`).join("")
+    : `<div style="font-size:12px;margin-bottom:2px">${P.unit}</div>` + P.labels.map((t,i)=>`<div class="lg"><span class="sw" style="background:${P.colors[i]}"></span>${t}</div>`).join("")
+      + (state.tab==="p" ? `<div class="lg"><span class="sw" style="background:#bbbbbb"></span>対象外</div>` : "");
+  document.getElementById("legend").innerHTML = lg + (state.ev ? `<div class="lg"><span class="sw" style="background:transparent;border:2px solid #d00"></span>実際に開発が起きた</div>` : "");
+  if (map.getLayer("mesh")) {
+    map.setPaintProperty("mesh","fill-color", fillColor());
+    const evc = state.def==="all" ? "development_event" : "y_veg";
+    map.setFilter("event", ["==",["get",evc],1]);
+    map.setLayoutProperty("event","visibility", state.ev?"visible":"none");
+  }
+  const s = state.summary;
+  if (s) {
+    const d = s[state.def];
+    document.getElementById("stats").innerHTML =
+      `東京都の HQ 面積のストック <b>${fmt(s.hq_stock_total,0)}</b> ha<br>`+
+      `4年間に失われる見込み <b>${fmt(d.loss_total,1)}</b> ha（ストックの <b>${fmt(100*d.loss_total/s.hq_stock_total,2)}</b>%）<br>`+
+      `失われる見込みの上位1割（${s.top_k} メッシュ）が全体の <b>${fmt(100*d.top10_share_of_loss,0)}</b>% を占める<br>`+
+      `価値の上位1割と失われる見込みの上位1割の重なり <b>${d.top10_overlap}</b> / ${s.top_k} メッシュ<br>`+
+      `実際の開発（2020→2024、この定義） <b>${d.events}</b> メッシュ`;
+  }
+}
+document.querySelectorAll("#tabs button").forEach(b=>b.onclick=()=>{ state.tab=b.dataset.k; render(); });
+document.querySelectorAll("#def button").forEach(b=>b.onclick=()=>{ state.def=b.dataset.v; render(); });
+const evBox = document.getElementById("ev"); evBox.checked = state.ev; evBox.onchange = ()=>{ state.ev = evBox.checked; render(); };
+
+fetch(DATA+"summary.json").then(r=>r.json()).then(j=>{ state.summary=j; render(); }).catch(()=>{});
+map.on("style.load", ()=>{
+  map.addSource("mesh", { type:"geojson", data:DATA+"mesh.geojson" });
+  map.addLayer({ id:"mesh", type:"fill", source:"mesh", paint:{ "fill-color":fillColor(), "fill-opacity":0.8, "fill-outline-color":"rgba(0,0,0,0.05)" } });
+  map.addLayer({ id:"event", type:"line", source:"mesh", paint:{ "line-color":"#d00", "line-width":1.6 } });
+  render();
+  map.on("click","mesh",e=>{
+    const p = e.features[0].properties, d = state.def;
+    new maplibregl.Popup().setLngLat(e.lngLat).setHTML(
+      `<b>メッシュ ${p.mesh_code}</b>（${p.area_type}）<br>`+
+      `HQ 面積（価値） ${fmt(p.hq_stock_ha)} ha、自然・半自然 ${fmt(p.natural_ha)} ha、平均 HQ ${fmt(p.hq_mean_natural,3)}<br>`+
+      `開発確率 P ${p.risk_set==1 ? fmt(100*p["P_"+d],2)+"%" : "対象外"}（${d==="veg"?"緑地から":"裸地を含む"}）<br>`+
+      `開発の見込み面積 ${fmt(p["exp_conv_"+d+"_ha"],3)} ha、失われる見込みの HQ 面積 ${fmt(p["loss_hq_"+d+"_ha"],4)} ha<br>`+
+      `実際の開発 2020→2024：${(d==="all"?p.development_event:p.y_veg)==1?"あり":"なし"}`).addTo(map);
+  });
+  map.on("mouseenter","mesh",()=>map.getCanvas().style.cursor="pointer");
+  map.on("mouseleave","mesh",()=>map.getCanvas().style.cursor="");
+});
+render();
+</script>
+</body>
+</html>

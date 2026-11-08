@@ -1,0 +1,17 @@
+{
+ "n_mesh": 7307,
+ "top_k": 731,
+ "hq_stock_total": 38658.7,
+ "all": {
+  "loss_total": 31.84,
+  "top10_overlap": 0,
+  "top10_share_of_loss": 0.961,
+  "events": 56
+ },
+ "veg": {
+  "loss_total": 19.15,
+  "top10_overlap": 0,
+  "top10_share_of_loss": 0.981,
+  "events": 36
+ }
+}
