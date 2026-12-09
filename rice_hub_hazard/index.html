@@ -24,7 +24,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.6 "Noto Sans JP"
 aside{overflow-y:auto;padding:22px 22px 28px;border-right:1px solid var(--rule)}
 h1{font-size:22px;line-height:1.3;margin:0 0 6px;font-weight:700;text-wrap:balance}
 .lead{color:var(--mut);font-size:14px;margin:0 0 18px}
-.seg{display:grid;grid-template-columns:1fr 1fr 1fr;gap:4px;background:var(--card);border-radius:10px;padding:4px;margin-bottom:18px}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:4px;background:var(--card);border-radius:10px;padding:4px;margin-bottom:18px}
 .seg.s2{grid-template-columns:1fr 1fr;margin-top:-10px}
 .seg button{font:inherit;font-size:14px;min-height:44px;border:0;border-radius:7px;background:transparent;color:var(--ink);cursor:pointer;line-height:1.25;padding:4px 6px}
 .seg button[aria-pressed=true]{background:var(--bg);box-shadow:0 1px 3px rgba(0,0,0,.18);font-weight:700}
@@ -63,10 +63,11 @@ thead th{color:var(--mut);font-weight:500;font-size:12px}
 <div class="app">
 <aside>
  <h1>米の流通在庫の置き場所と、災害で使えなくなる量</h1>
- <p class="lead">全国14の大都市圏・都市圏で、卸の米の在庫（6月末）を500mメッシュに置き、地震・津波・洪水と重ねた試算です。点の大きさは在庫の量。市区町村の塗り分けは、在庫を失ったあと3日分の米に足りるかを示します。</p>
+ <p class="lead">全国14の大都市圏・都市圏で、卸の米の在庫（6月末）を500mメッシュに置き、地震・津波・洪水と重ねた試算です。地図は500mのマス目で、色の濃さが在庫の量です。市区町村の塗り分けは、在庫を失ったあと3日分の米に足りるかを示します。</p>
  <div class="seg" role="group" aria-label="表示する地図">
   <button data-m="hz" aria-pressed="true">重なる<br>ハザード</button>
   <button data-m="ty" aria-pressed="false">立地の型</button>
+  <button data-m="am" aria-pressed="false">在庫の量</button>
   <button data-m="mu" aria-pressed="false">市区町村の<br>3日分</button>
  </div>
  <div class="seg s2" id="hzsel" role="group" aria-label="市区町村の塗り分けの災害" hidden>
@@ -76,21 +77,26 @@ thead th{color:var(--mut);font-weight:500;font-size:12px}
  <section id="lhz">
   <h2>卸の在庫が重なるハザード</h2>
   <ul class="lg">
-   <li><span class="sw c" style="background:#e34948"></span><span>地震（30年で震度6強以上の確率26%以上）</span><span class="num"></span></li>
-   <li><span class="sw c" style="background:#2a78d6"></span><span>津波浸水想定の中</span><span class="num"></span></li>
-   <li><span class="sw c" style="background:#1baf7a"></span><span>洪水 浸水深0.5m以上（想定最大規模）</span><span class="num"></span></li>
-   <li><span class="sw c" style="background:#7b3fa0"></span><span>2つ以上</span><span class="num"></span></li>
-   <li><span class="sw c" style="background:#bdbab0"></span><span>重ならない</span><span class="num"></span></li>
+   <li><span class="sw" style="background:#e34948"></span><span>地震（30年で震度6強以上の確率26%以上）</span><span class="num"></span></li>
+   <li><span class="sw" style="background:#2a78d6"></span><span>津波浸水想定の中</span><span class="num"></span></li>
+   <li><span class="sw" style="background:#1baf7a"></span><span>洪水 浸水深0.5m以上（想定最大規模）</span><span class="num"></span></li>
+   <li><span class="sw" style="background:#7b3fa0"></span><span>2つ以上</span><span class="num"></span></li>
+   <li><span class="sw" style="background:#bdbab0"></span><span>重ならない</span><span class="num"></span></li>
   </ul>
-  <p class="note">津波・洪水は、メッシュの中の25点のうち1点でも入れば色を付けています（計算では入った点の割合だけ失う）。</p>
+  <p class="note">津波・洪水は、メッシュの中の25点のうち1点でも入れば色を付けています（計算では入った点の割合だけ失う）。色の濃さは在庫の量（1t未満・1〜10t・10t以上の3段階）。</p>
  </section>
  <section id="lty" hidden>
   <h2>立地の型</h2>
   <ul class="lg">
-   <li><span class="sw c" style="background:#2a78d6"></span><span>臨港（海岸線から2km以内）</span><span class="num"></span></li>
-   <li><span class="sw c" style="background:#8a6d3b"></span><span>内陸（大都市近郊）</span><span class="num"></span></li>
+   <li><span class="sw" style="background:#2a78d6"></span><span>臨港（海岸線から2km以内）</span><span class="num"></span></li>
+   <li><span class="sw" style="background:#8a6d3b"></span><span>内陸（大都市近郊）</span><span class="num"></span></li>
   </ul>
-  <p class="note">国交省の物流拠点の検討会（2024年12月）の倉庫の立地の型（臨港・大都市近郊・地方）に沿った分け方です。</p>
+  <p class="note">国交省の物流拠点の検討会（2024年12月）の倉庫の立地の型（臨港・大都市近郊・地方）に沿った分け方です。色の濃さは在庫の量（3段階）。</p>
+ </section>
+ <section id="lam" hidden>
+  <h2>500mメッシュに置いた卸の在庫</h2>
+  <ul class="lg" id="amlg"></ul>
+  <p class="note">在庫の量が多い上位1,146メッシュ（30t以上、全体の4%）に、卸の在庫の51%が集まります。</p>
  </section>
  <section id="lmu" hidden>
   <h2>市区町村の米は3日分に足りるか</h2>
@@ -121,6 +127,8 @@ thead th{color:var(--mut);font-weight:500;font-size:12px}
 {
 const $ = id => document.getElementById(id);
 const load = $('load');
+const AMB = [1, 10, 30, 100], AMC = ['#d6e4f3', '#9cc0e6', '#5598e7', '#256abf', '#0d366b'];
+const AML = ['1t未満', '1〜10t', '10〜30t', '30〜100t', '100t以上'];
 const HZC = ['#bdbab0', '#e34948', '#2a78d6', '#1baf7a', '#7b3fa0'];
 const HZL = ['重ならない', '地震（6強26%以上）', '津波', '洪水（0.5m以上）', '2つ以上'];
 const probe = document.createElement('span'); probe.style.display = 'none'; document.body.append(probe);
@@ -162,7 +170,11 @@ const muniColor = () => {
 };
 const pointColor = () => mode === 'ty'
   ? ['case', ['<=', ['get', 'coast'], 2], '#2a78d6', '#8a6d3b']
+  : mode === 'am'
+  ? ['step', ['get', 'w'], AMC[0], AMB[0], AMC[1], AMB[1], AMC[2], AMB[2], AMC[3], AMB[3], AMC[4]]
   : ['match', ['get', 'hz'], 1, HZC[1], 2, HZC[2], 3, HZC[3], 4, HZC[4], HZC[0]];
+const pointOpacity = () => mode === 'mu' ? 0.3 : mode === 'am' ? 0.95
+  : ['step', ['get', 'w'], 0.3, 1, 0.6, 10, 0.95];
 
 function paint() {
   if (!map.getLayer('pt')) return;
@@ -171,13 +183,13 @@ function paint() {
   map.setPaintProperty('edge', 'line-color', css('--edge'));
   map.setPaintProperty('muni', 'fill-color', mode === 'mu' ? muniColor() : css('--land'));
   map.setPaintProperty('muni', 'fill-opacity', mode === 'mu' ? 0.9 : 0);
-  map.setPaintProperty('pt', 'circle-color', pointColor());
-  map.setPaintProperty('pt', 'circle-opacity', mode === 'mu' ? 0.35 : 0.85);
+  map.setPaintProperty('pt', 'fill-color', pointColor());
+  map.setPaintProperty('pt', 'fill-opacity', pointOpacity());
 }
 function setMode(m) {
   mode = m;
   document.querySelectorAll('[data-m]').forEach(b => b.setAttribute('aria-pressed', b.dataset.m === m));
-  $('lhz').hidden = m !== 'hz'; $('lty').hidden = m !== 'ty'; $('lmu').hidden = m !== 'mu'; $('hzsel').hidden = m !== 'mu';
+  $('lhz').hidden = m !== 'hz'; $('lty').hidden = m !== 'ty'; $('lam').hidden = m !== 'am'; $('lmu').hidden = m !== 'mu'; $('hzsel').hidden = m !== 'mu';
   paint();
 }
 function setHz(h) {
@@ -185,6 +197,7 @@ function setHz(h) {
   document.querySelectorAll('[data-h]').forEach(b => b.setAttribute('aria-pressed', b.dataset.h === h));
   paint();
 }
+$('amlg').innerHTML = AML.map((l, i) => '<li><span class="sw" style="background:' + AMC[i] + '"></span><span>' + l + '</span><span class="num"></span></li>').join('');
 document.querySelectorAll('[data-m]').forEach(b => b.addEventListener('click', () => setMode(b.dataset.m)));
 document.querySelectorAll('[data-h]').forEach(b => b.addEventListener('click', () => setHz(b.dataset.h)));
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', paint);
@@ -226,16 +239,14 @@ map.on('load', async () => {
     map.addLayer({ id: 'edge', type: 'line', source: 'pref', paint: { 'line-color': css('--edge'), 'line-width': 0.6 } });
     const mesh = await getJSON('mesh.json', '在庫のメッシュ');
     load.textContent = '点を描画中…';
+    const dx = 1 / 320, dy = 1 / 480;  // 500mメッシュの半分（経度1/160°・緯度1/240°の半分）
     const feats = mesh.rows.map(([lon, lat, w, coast, p60, ts, fl, metro, ci]) => {
       const e = p60 >= 26, t = ts > 0, f = fl > 0, n = e + t + f;
-      return { type: 'Feature', geometry: { type: 'Point', coordinates: [lon, lat] },
+      return { type: 'Feature', geometry: { type: 'Polygon', coordinates: [[[lon - dx, lat - dy], [lon + dx, lat - dy], [lon + dx, lat + dy], [lon - dx, lat + dy], [lon - dx, lat - dy]]] },
         properties: { w, coast, p60, ts, fl, metro, ci, hz: n >= 2 ? 4 : e ? 1 : t ? 2 : f ? 3 : 0 } };
-    }).sort((a, b) => b.properties.w - a.properties.w);
-    map.addSource('pt', { type: 'geojson', data: { type: 'FeatureCollection', features: feats } });
-    map.addLayer({ id: 'pt', type: 'circle', source: 'pt', paint: {
-      'circle-radius': ['interpolate', ['linear'], ['zoom'], 5, ['*', 0.25, ['sqrt', ['get', 'w']]], 10, ['*', 0.9, ['sqrt', ['get', 'w']]]],
-      'circle-color': HZC[0], 'circle-opacity': 0.85,
-      'circle-stroke-color': '#ffffff', 'circle-stroke-width': ['interpolate', ['linear'], ['zoom'], 6, 0, 10, 0.5] } });
+    });
+    map.addSource('pt', { type: 'geojson', data: { type: 'FeatureCollection', features: feats }, tolerance: 0 });
+    map.addLayer({ id: 'pt', type: 'fill', source: 'pt', paint: { 'fill-color': HZC[0], 'fill-opacity': 0.9, 'fill-antialias': false } }, 'edge');
     paint();
     load.remove();
   } catch (e) {
