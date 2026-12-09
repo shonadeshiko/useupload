@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>米の流通在庫の置き場所と災害ハザード</title>
+<meta name="claude:search" content="全国14の大都市圏・都市圏で、卸の米の在庫を500mメッシュに置き、地震・津波・洪水のハザードとの重なりと、被災したときに市区町村が3日分の米に足りるかを示す地図。研究の試算を示すWeb GIS。">
+<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&display=swap">
+<style>
+/* VOICE: 研究の試算を落ち着いて見せる、新聞のグラフィック面の地図
+   IDEA: 防災・備蓄計画の付図。凡例と圏の数字が地図の横に並ぶ
+   PICTURE: 都市圏の卸の在庫の点と、市区町村の塗り分け
+   COLOUR: 白地図に、論文の図20と同じ赤・青・緑・紫・灰。夜は濃い灰の地
+   TYPE: Noto Sans JP 4段（22/16/14/12px）
+   LAYOUT: 左に説明と凡例、右に地図。600px 未満は地図を上、説明を下に */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#16181b);--ink:light-dark(#16181b,#ecedee);--mut:light-dark(#5b5f66,#a3a7ad);--rule:light-dark(#e3e4e6,#2e3237);--sea:light-dark(#eef2f6,#0f1215);--land:light-dark(#fbfbfa,#24272b);--edge:light-dark(#b5b4ad,#4a4e54);--card:light-dark(#f5f6f7,#1e2124);--acc:#184f95}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.6 "Noto Sans JP","Yu Gothic","Hiragino Sans",sans-serif;overflow:hidden}
+.app{display:grid;grid-template-columns:minmax(300px,400px) minmax(0,1fr);height:100%}
+aside{overflow-y:auto;padding:22px 22px 28px;border-right:1px solid var(--rule)}
+h1{font-size:22px;line-height:1.3;margin:0 0 6px;font-weight:700;text-wrap:balance}
+.lead{color:var(--mut);font-size:14px;margin:0 0 18px}
+.seg{display:grid;grid-template-columns:1fr 1fr 1fr;gap:4px;background:var(--card);border-radius:10px;padding:4px;margin-bottom:18px}
+.seg.s2{grid-template-columns:1fr 1fr;margin-top:-10px}
+.seg button{font:inherit;font-size:14px;min-height:44px;border:0;border-radius:7px;background:transparent;color:var(--ink);cursor:pointer;line-height:1.25;padding:4px 6px}
+.seg button[aria-pressed=true]{background:var(--bg);box-shadow:0 1px 3px rgba(0,0,0,.18);font-weight:700}
+.seg button:focus-visible,select:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+h2{font-size:16px;margin:0 0 8px}
+.lg{list-style:none;margin:0 0 6px;padding:0}
+.lg li{display:grid;grid-template-columns:18px minmax(0,1fr) auto;gap:10px;align-items:center;padding:6px 0;border-bottom:1px solid var(--rule);font-size:14px}
+.lg li:last-child{border-bottom:0}
+.sw{width:18px;height:18px;border-radius:3px}.sw.c{border-radius:50%}
+.num{font-variant-numeric:tabular-nums;white-space:nowrap;text-align:right;color:var(--mut)}
+.num b{color:var(--ink);font-weight:700}
+.note{font-size:13px;color:var(--mut);margin:10px 0 0}
+.box{background:var(--card);border-radius:10px;padding:12px 14px;margin-top:18px;font-size:13px;color:var(--mut)}
+.box p{margin:0 0 6px}.box p:last-child{margin:0}
+.box strong{color:var(--ink)}
+select{font:inherit;font-size:14px;width:100%;min-height:44px;border:1px solid var(--rule);border-radius:8px;background:var(--bg);color:var(--ink);padding:6px 10px;margin:0 0 10px}
+table{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}
+th,td{padding:5px 4px;border-bottom:1px solid var(--rule);text-align:right;white-space:nowrap}
+th:first-child,td:first-child{text-align:left;white-space:normal}
+thead th{color:var(--mut);font-weight:500;font-size:12px}
+#map{position:relative;background:var(--sea)}
+#load{position:absolute;left:12px;top:12px;max-width:calc(100% - 70px);background:var(--bg);border:1px solid var(--rule);border-radius:10px;padding:12px 16px;font-size:14px;z-index:3}
+.maplibregl-popup-content{background:var(--bg);color:var(--ink);font:13px/1.5 "Noto Sans JP",sans-serif;border-radius:8px;padding:10px 12px;box-shadow:0 2px 10px rgba(0,0,0,.25)}
+.maplibregl-popup-tip{border-top-color:var(--bg)!important;border-bottom-color:var(--bg)!important}
+.pp dt{color:var(--mut);font-size:12px}.pp dd{margin:0 0 4px;font-weight:500}
+.maplibregl-ctrl-attrib{font-size:11px}
+@media(max-width:600px){
+ body{overflow:auto}
+ .app{grid-template-columns:1fr;grid-template-rows:62vh auto;height:auto}
+ #map{order:-1;height:62vh}
+ aside{border-right:0;border-top:1px solid var(--rule);padding:18px 16px 28px}
+}
+</style>
+</head>
+<body>
+<div class="app">
+<aside>
+ <h1>米の流通在庫の置き場所と、災害で使えなくなる量</h1>
+ <p class="lead">全国14の大都市圏・都市圏で、卸の米の在庫（6月末）を500mメッシュに置き、地震・津波・洪水と重ねた試算です。点の大きさは在庫の量。市区町村の塗り分けは、在庫を失ったあと3日分の米に足りるかを示します。</p>
+ <div class="seg" role="group" aria-label="表示する地図">
+  <button data-m="hz" aria-pressed="true">重なる<br>ハザード</button>
+  <button data-m="ty" aria-pressed="false">立地の型</button>
+  <button data-m="mu" aria-pressed="false">市区町村の<br>3日分</button>
+ </div>
+ <div class="seg s2" id="hzsel" role="group" aria-label="市区町村の塗り分けの災害" hidden>
+  <button data-h="eqts" aria-pressed="true">地震＋津波</button>
+  <button data-h="fl" aria-pressed="false">洪水</button>
+ </div>
+ <section id="lhz">
+  <h2>卸の在庫が重なるハザード</h2>
+  <ul class="lg">
+   <li><span class="sw c" style="background:#e34948"></span><span>地震（30年で震度6強以上の確率26%以上）</span><span class="num"></span></li>
+   <li><span class="sw c" style="background:#2a78d6"></span><span>津波浸水想定の中</span><span class="num"></span></li>
+   <li><span class="sw c" style="background:#1baf7a"></span><span>洪水 浸水深0.5m以上（想定最大規模）</span><span class="num"></span></li>
+   <li><span class="sw c" style="background:#7b3fa0"></span><span>2つ以上</span><span class="num"></span></li>
+   <li><span class="sw c" style="background:#bdbab0"></span><span>重ならない</span><span class="num"></span></li>
+  </ul>
+  <p class="note">津波・洪水は、メッシュの中の25点のうち1点でも入れば色を付けています（計算では入った点の割合だけ失う）。</p>
+ </section>
+ <section id="lty" hidden>
+  <h2>立地の型</h2>
+  <ul class="lg">
+   <li><span class="sw c" style="background:#2a78d6"></span><span>臨港（海岸線から2km以内）</span><span class="num"></span></li>
+   <li><span class="sw c" style="background:#8a6d3b"></span><span>内陸（大都市近郊）</span><span class="num"></span></li>
+  </ul>
+  <p class="note">国交省の物流拠点の検討会（2024年12月）の倉庫の立地の型（臨港・大都市近郊・地方）に沿った分け方です。</p>
+ </section>
+ <section id="lmu" hidden>
+  <h2>市区町村の米は3日分に足りるか</h2>
+  <ul class="lg">
+   <li><span class="sw" style="background:#c4452f"></span><span>在庫を失って足りなくなる</span><span class="num"></span></li>
+   <li><span class="sw" style="background:#b6b3aa"></span><span>平時から足りない（周りから受け取る）</span><span class="num"></span></li>
+   <li><span class="sw" style="background:#cfe3c4"></span><span>失っても足りる</span><span class="num"></span></li>
+  </ul>
+  <p class="note">市区町村の中の農家・集荷業者・卸の在庫の合計と、人口×3日分を比べたもの。足りない分は全国で近い順に融通する計算をしています。</p>
+ </section>
+ <h2 style="margin-top:20px">都市圏ごとの数字</h2>
+ <select id="metro" aria-label="都市圏を選ぶ"></select>
+ <table>
+  <thead><tr><th></th><th>失う在庫</th><th>3日未満の人口</th><th>圏外から</th><th>距離</th></tr></thead>
+  <tbody id="tb"></tbody>
+ </table>
+ <p class="note" id="mnote"></p>
+ <div class="box">
+  <p><strong>未査読の試算です。</strong>米の倉庫の所在は公開されていないため、市区町村の卸の在庫を、経済センサス2021の500mメッシュの運輸業・郵便業の従業者数で市区町村の中に配った代理の置き方です。</p>
+  <p>地震はJ-SHIS 確率論的地震動予測地図（2024年版）で、1つの地震で同時に起きる範囲ではありません。津波は国土数値情報 A40（県の最大クラス、複数年度は和）、洪水は A31a（令和7年度、想定最大規模、地方整備局の配布分を含む）で、すべての河川の想定最大規模を重ねたもの（1回の洪水で同時に起きる範囲ではない）。液状化と道路の被害は入っていません。</p>
+  <p>「3日未満の人口」は、圏の人口のうち市区町村の中の在庫が3日分に満たない市区町村に住む割合。「圏外から」は足りない分のうち圏の外から来る割合、「距離」は量で重みを付けた中央値です。</p>
+ </div>
+</aside>
+<div id="map"><div id="load" role="status">地図のデータを読み込み中…</div></div>
+</div>
+<script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+<script>
+{
+const $ = id => document.getElementById(id);
+const load = $('load');
+const HZC = ['#bdbab0', '#e34948', '#2a78d6', '#1baf7a', '#7b3fa0'];
+const HZL = ['重ならない', '地震（6強26%以上）', '津波', '洪水（0.5m以上）', '2つ以上'];
+const probe = document.createElement('span'); probe.style.display = 'none'; document.body.append(probe);
+const css = v => { probe.style.color = 'var(' + v + ')'; return getComputedStyle(probe).color; };
+const fmt = (n, k = 0) => n == null ? '—' : n.toLocaleString('ja-JP', { maximumFractionDigits: k, minimumFractionDigits: k });
+
+async function getJSON(url, label) {
+  const r = await fetch(url);
+  if (!r.ok) throw new Error(url + ' ' + r.status);
+  const rd = r.body.getReader(); const parts = []; let n = 0;
+  for (;;) {
+    const { done, value } = await rd.read(); if (done) break;
+    parts.push(value); n += value.length;
+    load.textContent = label + ' ' + (n / 1e6).toFixed(1) + ' MB 受信';
+  }
+  const buf = new Uint8Array(n); let o = 0; for (const p of parts) { buf.set(p, o); o += p.length; }
+  return JSON.parse(new TextDecoder().decode(buf));
+}
+
+let METRO = [], MUNI = null;
+const map = new maplibregl.Map({
+  container: 'map',
+  style: { version: 8, sources: {}, layers: [{ id: 'bg', type: 'background', paint: { 'background-color': css('--sea') } }] },
+  bounds: [[128.5, 30.8], [145.8, 45.6]], fitBoundsOptions: { padding: 20 },
+  attributionControl: false, dragRotate: false, pitchWithRotate: false, maxZoom: 14
+});
+map.touchZoomRotate.disableRotation();
+map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
+map.addControl(new maplibregl.ScaleControl({ unit: 'metric' }), 'bottom-right');
+map.addControl(new maplibregl.AttributionControl({ compact: true, customAttribution: '試算: 米の流通在庫と拠点の被災（研究途中）' }), 'bottom-left');
+
+let mode = 'hz', hz = 'eqts';
+const muniColor = () => {
+  const s = hz === 'eqts' ? 'se' : 'sf';
+  return ['case',
+    ['<', ['get', 'sb'], ['get', 'D1']], '#b6b3aa',
+    ['<', ['get', s], ['get', 'D1']], '#c4452f',
+    '#cfe3c4'];
+};
+const pointColor = () => mode === 'ty'
+  ? ['case', ['<=', ['get', 'coast'], 2], '#2a78d6', '#8a6d3b']
+  : ['match', ['get', 'hz'], 1, HZC[1], 2, HZC[2], 3, HZC[3], 4, HZC[4], HZC[0]];
+
+function paint() {
+  if (!map.getLayer('pt')) return;
+  map.setPaintProperty('bg', 'background-color', css('--sea'));
+  map.setPaintProperty('land', 'fill-color', css('--land'));
+  map.setPaintProperty('edge', 'line-color', css('--edge'));
+  map.setPaintProperty('muni', 'fill-color', mode === 'mu' ? muniColor() : css('--land'));
+  map.setPaintProperty('muni', 'fill-opacity', mode === 'mu' ? 0.9 : 0);
+  map.setPaintProperty('pt', 'circle-color', pointColor());
+  map.setPaintProperty('pt', 'circle-opacity', mode === 'mu' ? 0.35 : 0.85);
+}
+function setMode(m) {
+  mode = m;
+  document.querySelectorAll('[data-m]').forEach(b => b.setAttribute('aria-pressed', b.dataset.m === m));
+  $('lhz').hidden = m !== 'hz'; $('lty').hidden = m !== 'ty'; $('lmu').hidden = m !== 'mu'; $('hzsel').hidden = m !== 'mu';
+  paint();
+}
+function setHz(h) {
+  hz = h;
+  document.querySelectorAll('[data-h]').forEach(b => b.setAttribute('aria-pressed', b.dataset.h === h));
+  paint();
+}
+document.querySelectorAll('[data-m]').forEach(b => b.addEventListener('click', () => setMode(b.dataset.m)));
+document.querySelectorAll('[data-h]').forEach(b => b.addEventListener('click', () => setHz(b.dataset.h)));
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', paint);
+
+function table(i) {
+  const d = METRO[i];
+  const row = (lab, x, lost) => '<tr><td>' + lab + '</td><td>' + (lost == null ? '—' : fmt(lost, 0) + '%') + '</td><td>' +
+    fmt(x.valley, 0) + '%</td><td>' + fmt(x.out, 0) + '%</td><td>' + fmt(x.km, 0) + 'km</td></tr>';
+  $('tb').innerHTML = row('平時', d.base, null) + row('地震', d.eq, d.eq.lost) + row('津波', d.ts, d.ts.lost) +
+    row('地震＋津波', d.eqts, d.eqts.lost) + row('洪水', d.fl, d.fl.lost) + row('地震（6%以上）', d.eqlow, d.eqlow.lost);
+  $('mnote').textContent = d.name + ': 卸の在庫 ' + fmt(d.W_t / 1e4, 2) + '万t、うち臨港 ' + fmt(d.rinko, 0) +
+    '%。同じ量を一様に失ったときの3日未満の人口は、地震＋津波 ' + fmt(d.eqts.valley_u, 0) + '%、洪水 ' + fmt(d.fl.valley_u, 0) +
+    '%（場所で置くと上の表）。「地震（6%以上）」は確率の基準を広げた上限の見方。';
+}
+$('metro').addEventListener('change', e => {
+  const i = +e.target.value; table(i);
+  if (!MUNI) return;
+  let b = null;
+  for (const f of MUNI.features) if (f.properties.metro === i) {
+    const walk = c => typeof c[0] === 'number' ? (b = b ? [Math.min(b[0], c[0]), Math.min(b[1], c[1]), Math.max(b[2], c[0]), Math.max(b[3], c[1])] : [c[0], c[1], c[0], c[1]]) : c.forEach(walk);
+    walk(f.geometry.coordinates);
+  }
+  if (b) map.fitBounds([[b[0], b[1]], [b[2], b[3]]], { padding: 30, duration: 800 });
+});
+
+map.on('load', async () => {
+  try {
+    const pref = await getJSON('pref.json', '境界');
+    map.addSource('pref', { type: 'geojson', data: { type: 'FeatureCollection',
+      features: pref.map(r => ({ type: 'Feature', properties: {}, geometry: { type: 'Polygon', coordinates: [r] } })) } });
+    map.addLayer({ id: 'land', type: 'fill', source: 'pref', paint: { 'fill-color': css('--land') } });
+    METRO = await getJSON('metro.json', '都市圏');
+    $('metro').innerHTML = METRO.map((d, i) => '<option value="' + i + '">' + d.name + '</option>').join('');
+    table(0);
+    MUNI = await getJSON('muni.json', '市区町村');
+    map.addSource('muni', { type: 'geojson', data: MUNI });
+    map.addLayer({ id: 'muni', type: 'fill', source: 'muni', paint: { 'fill-color': css('--land'), 'fill-opacity': 0 } });
+    map.addLayer({ id: 'muniline', type: 'line', source: 'muni', paint: { 'line-color': '#8c8a83', 'line-width': 0.4, 'line-opacity': 0.5 } });
+    map.addLayer({ id: 'edge', type: 'line', source: 'pref', paint: { 'line-color': css('--edge'), 'line-width': 0.6 } });
+    const mesh = await getJSON('mesh.json', '在庫のメッシュ');
+    load.textContent = '点を描画中…';
+    const feats = mesh.rows.map(([lon, lat, w, coast, p60, ts, fl, metro, ci]) => {
+      const e = p60 >= 26, t = ts > 0, f = fl > 0, n = e + t + f;
+      return { type: 'Feature', geometry: { type: 'Point', coordinates: [lon, lat] },
+        properties: { w, coast, p60, ts, fl, metro, ci, hz: n >= 2 ? 4 : e ? 1 : t ? 2 : f ? 3 : 0 } };
+    }).sort((a, b) => b.properties.w - a.properties.w);
+    map.addSource('pt', { type: 'geojson', data: { type: 'FeatureCollection', features: feats } });
+    map.addLayer({ id: 'pt', type: 'circle', source: 'pt', paint: {
+      'circle-radius': ['interpolate', ['linear'], ['zoom'], 5, ['*', 0.25, ['sqrt', ['get', 'w']]], 10, ['*', 0.9, ['sqrt', ['get', 'w']]]],
+      'circle-color': HZC[0], 'circle-opacity': 0.85,
+      'circle-stroke-color': '#ffffff', 'circle-stroke-width': ['interpolate', ['linear'], ['zoom'], 6, 0, 10, 0.5] } });
+    paint();
+    load.remove();
+  } catch (e) {
+    load.textContent = 'データを読み込めませんでした（' + e.message + '）';
+  }
+});
+
+const pop = (e, dl) => new maplibregl.Popup({ maxWidth: '280px' }).setLngLat(e.lngLat).setDOMContent(dl).addTo(map);
+const mk = () => { const dl = document.createElement('dl'); dl.className = 'pp'; dl.style.margin = '0';
+  dl.add = (k, v) => { const t = document.createElement('dt'); t.textContent = k; const d = document.createElement('dd'); d.textContent = v; dl.append(t, d); };
+  return dl; };
+const muniName = ci => { const f = MUNI && MUNI.features.find(f => f.properties.ci === ci); return f ? f.properties.name : '—'; };
+map.on('click', 'pt', e => {
+  const p = e.features[0].properties, dl = mk();
+  dl.add('市区町村', muniName(p.ci) + '（' + METRO[p.metro].name + '）');
+  dl.add('このメッシュに置いた卸の在庫', fmt(p.w, 1) + ' t');
+  dl.add('立地の型', p.coast <= 2 ? '臨港（海岸線から ' + fmt(p.coast, 1) + ' km）' : '内陸' + (p.coast < 99 ? '（海岸線から ' + fmt(p.coast, 1) + ' km）' : ''));
+  dl.add('30年で震度6強以上の確率', fmt(p.p60, 1) + '%');
+  dl.add('津波浸水想定に入る割合', fmt(p.ts * 4, 0) + '%');
+  dl.add('洪水 0.5m以上に入る割合', fmt(p.fl * 4, 0) + '%');
+  pop(e, dl);
+});
+map.on('click', 'muni', e => {
+  if (mode !== 'mu' || map.queryRenderedFeatures(e.point, { layers: ['pt'] }).length) return;
+  const p = e.features[0].properties, dl = mk();
+  dl.add('市区町村', p.name + '（' + METRO[p.metro].name + '）');
+  dl.add('人口・3日分の米', fmt(p.pop) + ' 人・' + fmt(p.D1) + ' t');
+  dl.add('市区町村の中の在庫（平時）', fmt(p.sb) + ' t（うち卸 ' + fmt(p.W) + ' t）');
+  dl.add('地震＋津波で失う卸の在庫', fmt(p.le) + ' t → 残り ' + fmt(p.se) + ' t');
+  dl.add('洪水で失う卸の在庫', fmt(p.lf) + ' t → 残り ' + fmt(p.sf) + ' t');
+  pop(e, dl);
+});
+for (const l of ['pt', 'muni']) {
+  map.on('mouseenter', l, () => { if (l === 'pt' || mode === 'mu') map.getCanvas().style.cursor = 'pointer'; });
+  map.on('mouseleave', l, () => map.getCanvas().style.cursor = '');
+}
+}
+</script>
+</body>
+</html>
