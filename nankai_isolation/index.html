@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>南海トラフ道路孤立マップ</title>
+<meta name="claude:search" content="南海トラフ巨大地震で、道路の途絶によって人口集中地区へ行けなくなる確率を、約2km格子で示す地図。崩壊の量によらず孤立する場所と、量の想定しだいの場所の塗り分けと、孤立確率の塗り分けを切り替えて見られる。格子を押すと区分・確率・人口が出る。研究の試算を示すWeb GIS。">
+<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&display=swap">
+<style>
+/* VOICE: 研究の試算を落ち着いて見せる、新聞のグラフィック面の地図
+   IDEA: 防災計画の付図。凡例と人数が地図の横に並ぶ
+   PICTURE: 全国の約2km格子の地図そのもの（画面の大半）
+   COLOUR: 白地図に、論文の図と同じ青の濃淡・黄・桃・灰。夜は濃い灰の地
+   TYPE: Noto Sans JP 4段（22/16/14/12px）
+   LAYOUT: 左に説明と凡例、右に地図。600px 未満は地図を上、説明を下に */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#16181b);--ink:light-dark(#16181b,#ecedee);--mut:light-dark(#5b5f66,#a3a7ad);--rule:light-dark(#e3e4e6,#2e3237);--sea:light-dark(#eef2f6,#0f1215);--land:light-dark(#fbfbfa,#24272b);--edge:light-dark(#b5b4ad,#4a4e54);--card:light-dark(#f5f6f7,#1e2124);--acc:#184f95}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.6 "Noto Sans JP","Yu Gothic","Hiragino Sans",sans-serif;overflow:hidden}
+.app{display:grid;grid-template-columns:minmax(300px,380px) minmax(0,1fr);height:100%}
+aside{overflow-y:auto;padding:22px 22px 28px;border-right:1px solid var(--rule)}
+h1{font-size:22px;line-height:1.3;margin:0 0 6px;font-weight:700;text-wrap:balance}
+.lead{color:var(--mut);font-size:14px;margin:0 0 18px}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:4px;background:var(--card);border-radius:10px;padding:4px;margin-bottom:18px}
+.seg.s3{grid-template-columns:1fr 1fr 1fr;margin-top:-10px}
+.seg button{font:inherit;font-size:14px;min-height:44px;border:0;border-radius:7px;background:transparent;color:var(--ink);cursor:pointer;line-height:1.25;padding:4px 6px}
+.seg button[aria-pressed=true]{background:var(--bg);box-shadow:0 1px 3px rgba(0,0,0,.18);font-weight:700}
+.seg button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+h2{font-size:16px;margin:0 0 8px}
+.lg{list-style:none;margin:0 0 6px;padding:0}
+.lg li{display:grid;grid-template-columns:18px minmax(0,1fr) auto;gap:10px;align-items:center;padding:6px 0;border-bottom:1px solid var(--rule);font-size:14px}
+.lg li:last-child{border-bottom:0}
+.sw{width:18px;height:18px;border-radius:3px}
+.num{font-variant-numeric:tabular-nums;white-space:nowrap;text-align:right;color:var(--mut)}
+.num b{color:var(--ink);font-weight:700}
+.note{font-size:13px;color:var(--mut);margin:10px 0 0}
+.box{background:var(--card);border-radius:10px;padding:12px 14px;margin-top:18px;font-size:13px;color:var(--mut)}
+.box p{margin:0 0 6px}.box p:last-child{margin:0}
+.box strong{color:var(--ink)}
+#map{position:relative;background:var(--sea)}
+#load{position:absolute;left:12px;top:12px;max-width:calc(100% - 70px);background:var(--bg);border:1px solid var(--rule);border-radius:10px;padding:12px 16px;font-size:14px;z-index:3}
+.maplibregl-popup-content{background:var(--bg);color:var(--ink);font:13px/1.5 "Noto Sans JP",sans-serif;border-radius:8px;padding:10px 12px;box-shadow:0 2px 10px rgba(0,0,0,.25)}
+.maplibregl-popup-tip{border-top-color:var(--bg)!important;border-bottom-color:var(--bg)!important}
+.pp dt{color:var(--mut);font-size:12px}.pp dd{margin:0 0 4px;font-weight:500}
+.maplibregl-ctrl-attrib{font-size:11px}
+@media(max-width:600px){
+ body{overflow:auto}
+ .app{grid-template-columns:1fr;grid-template-rows:62vh auto;height:auto}
+ #map{order:-1;height:62vh}
+ aside{border-right:0;border-top:1px solid var(--rule);padding:18px 16px 28px}
+}
+</style>
+</head>
+<body>
+<div class="app">
+<aside>
+ <h1>南海トラフ巨大地震で、道路の途絶により孤立する地域</h1>
+ <p class="lead">道路が津波と土砂で塞がり、人口集中地区（DID）へ行けなくなる確率を、約2kmの格子で示した試算です。全幅員の道路網、2,000回のモンテカルロ法。</p>
+ <div class="seg" role="group" aria-label="表示する地図">
+  <button id="b4" aria-pressed="true">崩壊の量によらず<br>孤立するか</button>
+  <button id="b2" aria-pressed="false">孤立確率<br>（条件を選ぶ）</button>
+ </div>
+ <div class="seg s3" id="kv" role="group" aria-label="孤立確率の条件" hidden>
+  <button data-v="p058" aria-pressed="true">k = 0.058<br>（基本）</button>
+  <button data-v="p022" aria-pressed="false">k = 0.022</button>
+  <button data-v="poff" aria-pressed="false">警戒区域法</button>
+ </div>
+ <section id="l4">
+  <h2>孤立確率50%以上となる理由</h2>
+  <ul class="lg">
+   <li><span class="sw" style="background:#184f95"></span><span>どの量でも土砂で孤立</span><span class="num"><b>8.3</b>万人</span></li>
+   <li><span class="sw" style="background:#86b6ef"></span><span>量しだい（想定によって50%を上下）</span><span class="num"><b>61.3</b>万人</span></li>
+   <li><span class="sw" style="background:#6b6a64"></span><span>津波による道路の途絶</span><span class="num"><b>28.0</b>万人</span></li>
+   <li><span class="sw" style="background:#eda100"></span><span>浸水域の中（浸水深1m以上）</span><span class="num"><b>249.2</b>万人</span></li>
+   <li><span class="sw" style="background:#e87ba4"></span><span>平常時から到達できない</span><span class="num"><b>50.4</b>万人</span></li>
+   <li><span class="sw z0"></span><span>孤立確率50%未満</span><span class="num"></span></li>
+  </ul>
+  <p class="note">「どの量でも」は、道路を塞ぐ強さ k = 0.006・0.022・0.058・0.13 と、硬い岩の山地（Zone 6）の崩れ方 ×0.32・×2.0 の6条件すべてで50%以上。格子は人口の最も多い区分で塗るため、濃い青は実際より狭く見えます。</p>
+ </section>
+ <section id="l2" hidden>
+  <h2>道路の途絶による孤立確率</h2>
+  <ul class="lg">
+   <li><span class="sw" style="background:#0d366b"></span><span>90%以上</span><span class="num"></span></li>
+   <li><span class="sw" style="background:#184f95"></span><span>74〜90%</span><span class="num"></span></li>
+   <li><span class="sw" style="background:#256abf"></span><span>35〜74%</span><span class="num"></span></li>
+   <li><span class="sw" style="background:#5598e7"></span><span>10〜35%</span><span class="num"></span></li>
+   <li><span class="sw" style="background:#86b6ef"></span><span>0超〜10%</span><span class="num"></span></li>
+   <li><span class="sw z0"></span><span>0</span><span class="num"></span></li>
+   <li><span class="sw" style="background:#eda100"></span><span>浸水域の中</span><span class="num"><b>249.2</b>万人</span></li>
+   <li><span class="sw" style="background:#e87ba4"></span><span>平常時から到達できない</span><span class="num"><b>50.4</b>万人</span></li>
+  </ul>
+  <p class="note" id="knote"></p>
+  <p class="note">格子内のノードの人口加重平均（平常時に到達できない人と浸水域の中の人を除く）。k は崩壊が道路を塞ぐ強さで、0.058 は崩壊の多かった1923関東地震並み（基本）、0.022 は平均的な地震並み。警戒区域法は、土砂災害警戒区域に接する道路に震度に応じて5〜10%を与える従来型の方法。土砂の分は崩壊の量の想定で10〜78万人と変わります。</p>
+ </section>
+ <div class="box">
+  <p><strong>未査読の試算です。</strong>震度・津波は内閣府の南海トラフ巨大地震の想定、崩壊は国土地理院の地震時斜面崩壊の資料から推定した式による。到達した崩壊はすべて通行不能とみなし、閉塞の空間的なまとまりは扱っていません。</p>
+  <p>人口: 国勢調査2020（250mメッシュを道路ノードに配分）。道路: 国土数値情報 N13 2024（全幅員）。格子0.02°（約2km）、経緯度表示。境界は計算地域の県境を簡略化したもの。</p>
+ </div>
+</aside>
+<div id="map"><div id="load" role="status">地図のデータを読み込み中…</div></div>
+</div>
+<script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+<script>
+{
+const $ = id => document.getElementById(id);
+const load = $('load');
+const C4 = ['#e4e3dc', '#eda100', '#e87ba4', '#6b6a64', '#184f95', '#86b6ef'];
+const L4 = ['孤立確率50%未満', '浸水域の中', '平常時から到達できない', '津波による道路の途絶', 'どの量でも土砂で孤立', '量しだい'];
+const ZERO_L = '#e4e3dc', ZERO_D = '#3a3e44';
+const dark = () => {
+  const t = document.documentElement.dataset.theme;
+  return t ? t === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+};
+// 変数は light-dark() のまま返るので、要素の color に当てて解決した rgb を読む
+const probe = document.createElement('span'); probe.style.display = 'none'; document.body.append(probe);
+const css = v => { probe.style.color = 'var(' + v + ')'; return getComputedStyle(probe).color; };
+
+async function getJSON(url, label) {
+  const r = await fetch(url);
+  if (!r.ok) throw new Error(url + ' ' + r.status);
+  const rd = r.body.getReader(); const parts = []; let n = 0;
+  for (;;) {
+    const { done, value } = await rd.read(); if (done) break;
+    parts.push(value); n += value.length;
+    load.textContent = label + ' ' + (n / 1e6).toFixed(1) + ' MB 受信';
+  }
+  const buf = new Uint8Array(n); let o = 0; for (const p of parts) { buf.set(p, o); o += p.length; }
+  return JSON.parse(new TextDecoder().decode(buf));
+}
+
+function cells(grid) {
+  const g = grid.g, f = [];
+  for (const [gx, gy, pop, p058, p022, poff, c2, c4] of grid.rows) {
+    const x = gx * g, y = gy * g;
+    f.push({ type: 'Feature', properties: { pop, p058, p022, poff, c2, c4 },
+      geometry: { type: 'Polygon', coordinates: [[[x, y], [x + g, y], [x + g, y + g], [x, y + g], [x, y]]] } });
+  }
+  return { type: 'FeatureCollection', features: f };
+}
+
+const KV = { p058: ['k = 0.058（基本）', 80.0], p022: ['k = 0.022', 57.0], poff: ['警戒区域法', 61.0] };
+let kv = 'p058';
+const probColor = z => ['case',
+  ['==', ['get', 'c2'], 1], '#eda100',
+  ['==', ['get', 'c2'], 2], '#e87ba4',
+  ['<=', ['get', kv], 0], z,
+  ['step', ['get', kv], '#86b6ef', 10, '#5598e7', 35, '#256abf', 74, '#184f95', 90, '#0d366b']];
+const bcColor = z => ['match', ['get', 'c4'], 0, z, 1, C4[1], 2, C4[2], 3, C4[3], 4, C4[4], 5, C4[5], z];
+
+const map = new maplibregl.Map({
+  container: 'map',
+  style: { version: 8, sources: {}, layers: [{ id: 'bg', type: 'background', paint: { 'background-color': css('--sea') } }] },
+  bounds: [[127.5, 30.0], [141.6, 38.7]], fitBoundsOptions: { padding: 20 },
+  attributionControl: false, dragRotate: false, pitchWithRotate: false, maxZoom: 12
+});
+map.touchZoomRotate.disableRotation();
+map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
+map.addControl(new maplibregl.ScaleControl({ unit: 'metric' }), 'bottom-right');
+map.addControl(new maplibregl.AttributionControl({ compact: true, customAttribution: '試算: 南海トラフ道路孤立（全幅員）' }), 'bottom-left');
+
+let mode = '4';
+function paint() {
+  const z = dark() ? ZERO_D : ZERO_L;
+  document.querySelectorAll('.z0').forEach(e => e.style.background = z);
+  if (!map.getLayer('cell')) return;
+  map.setPaintProperty('bg', 'background-color', css('--sea'));
+  map.setPaintProperty('land', 'fill-color', css('--land'));
+  map.setPaintProperty('edge', 'line-color', css('--edge'));
+  map.setPaintProperty('cell', 'fill-color', mode === '4' ? bcColor(z) : probColor(z));
+}
+function setMode(m) {
+  mode = m;
+  $('b4').setAttribute('aria-pressed', m === '4'); $('b2').setAttribute('aria-pressed', m === '2');
+  $('l4').hidden = m !== '4'; $('l2').hidden = m !== '2'; $('kv').hidden = m !== '2';
+  paint();
+}
+function setK(v) {
+  kv = v;
+  document.querySelectorAll('#kv button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === v));
+  $('knote').textContent = KV[v][0] + ' の、道路の途絶による孤立の期待値は全国で ' + KV[v][1].toFixed(1) + '万人。';
+  paint();
+}
+document.querySelectorAll('#kv button').forEach(b => b.addEventListener('click', () => setK(b.dataset.v)));
+setK('p058');
+$('b4').addEventListener('click', () => setMode('4'));
+$('b2').addEventListener('click', () => setMode('2'));
+new MutationObserver(paint).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', paint);
+paint();
+
+map.on('load', async () => {
+  try {
+    const pref = await getJSON('pref.json', '境界');
+    map.addSource('pref', { type: 'geojson', data: { type: 'FeatureCollection',
+      features: pref.map(r => ({ type: 'Feature', properties: {}, geometry: { type: 'Polygon', coordinates: [r] } })) } });
+    map.addLayer({ id: 'land', type: 'fill', source: 'pref', paint: { 'fill-color': css('--land') } });
+    const grid = await getJSON('grid.json', '格子');
+    load.textContent = '格子を描画中…';
+    map.addSource('cell', { type: 'geojson', data: cells(grid), tolerance: 0 });
+    map.addLayer({ id: 'cell', type: 'fill', source: 'cell', paint: { 'fill-color': ZERO_L, 'fill-antialias': false } });
+    map.addLayer({ id: 'edge', type: 'line', source: 'pref', paint: { 'line-color': css('--edge'), 'line-width': 0.4, 'line-opacity': 0.6 } });
+    paint();
+    load.remove();
+  } catch (e) {
+    load.textContent = 'データを読み込めませんでした（' + e.message + '）';
+  }
+});
+
+const fmt = n => n.toLocaleString('ja-JP');
+map.on('click', 'cell', e => {
+  const p = e.features[0].properties;
+  const [lng, lat] = e.lngLat.toArray();
+  const dl = document.createElement('dl'); dl.className = 'pp'; dl.style.margin = '0';
+  const add = (k, v) => { const t = document.createElement('dt'); t.textContent = k; const d = document.createElement('dd'); d.textContent = v; dl.append(t, d); };
+  add('崩壊の量によらず孤立するか', L4[p.c4] ?? '—');
+  if (p.c2 === 1 || p.c2 === 2) add('孤立確率', p.c2 === 1 ? '浸水域の中（人口の半分以上）' : '平常時から到達できない（人口の半分以上）');
+  else for (const [k, [lab]] of Object.entries(KV)) add('孤立確率 ' + lab, p[k].toFixed(1) + '%');
+  add('格子の人口', fmt(p.pop) + '人');
+  add('位置', lat.toFixed(3) + '°N, ' + lng.toFixed(3) + '°E');
+  new maplibregl.Popup({ maxWidth: '260px' }).setLngLat(e.lngLat).setDOMContent(dl).addTo(map);
+});
+map.on('mouseenter', 'cell', () => map.getCanvas().style.cursor = 'pointer');
+map.on('mouseleave', 'cell', () => map.getCanvas().style.cursor = '');
+}
+</script>
+</body>
+</html>
