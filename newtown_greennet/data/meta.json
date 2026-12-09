@@ -1,0 +1,10 @@
+{
+ "crs": "EPSG:4326",
+ "built_from": "newtown_greennet/35_webgis_export.py",
+ "species": "シジュウカラ（分散距離 400m）",
+ "simplify_m": {
+  "patches": 5,
+  "yatsu": 3,
+  "bands": 2
+ }
+}

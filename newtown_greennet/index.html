@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ニュータウンの樹冠のつながり方（試算）</title>
+<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
+<script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+<style>
+  :root { --ink:#1f2933; --muted:#52606d; --line:#d5dbe1; --bg:#fff; }
+  html, body { margin:0; height:100%; font-family:"Hiragino Sans","Yu Gothic UI","Meiryo",sans-serif; color:var(--ink); background:var(--bg); }
+  #map { position:absolute; inset:0; }
+  #panel { position:absolute; top:12px; left:12px; width:330px; max-height:calc(100% - 48px); overflow:auto; background:var(--bg); box-sizing:border-box;
+           border:1px solid var(--line); border-radius:8px; padding:14px; font-size:13px; line-height:1.55; box-shadow:0 1px 6px rgba(0,0,0,.15); }
+  h1 { font-size:16px; margin:0 0 2px; }
+  .sub { color:var(--muted); margin:0 0 10px; }
+  .tabs { display:grid; grid-template-columns:repeat(3,1fr); gap:4px; margin:6px 0 8px; }
+  .tabs button { padding:7px 2px; font:inherit; font-weight:600; background:#f4f5f7; color:var(--ink); border:1px solid var(--line); border-radius:6px; cursor:pointer; }
+  .tabs button[aria-pressed="true"] { background:var(--ink); color:#fff; border-color:transparent; }
+  #story { background:#f7f8fa; border-radius:6px; padding:8px 10px; margin:0 0 8px; }
+  #story b { display:block; margin-bottom:2px; }
+  .grp { font-weight:600; margin:10px 0 3px; }
+  .lyr { display:flex; align-items:center; gap:7px; margin:3px 0; cursor:pointer; }
+  .sw { width:16px; height:12px; border:1px solid rgba(0,0,0,.25); flex:none; }
+  .ramp { display:flex; gap:0; margin:2px 0 0 23px; }
+  .ramp span { flex:1; height:10px; }
+  .rampl { display:flex; justify-content:space-between; margin:1px 0 0 23px; color:var(--muted); font-size:11px; }
+  select { font:inherit; padding:3px; }
+  .hint { color:var(--muted); font-size:12px; margin:4px 0 0; }
+  details { margin-top:10px; border-top:1px solid var(--line); padding-top:8px; }
+  summary { cursor:pointer; font-weight:600; }
+  ul { margin:6px 0 0; padding-left:17px; }
+  .maplibregl-popup-content { font-size:12.5px; line-height:1.6; }
+  @media (max-width:600px){ #panel{ left:8px; right:8px; width:auto; top:auto; bottom:120px; max-height:42%; } }
+</style>
+</head>
+<body>
+<div id="map"></div>
+<div id="panel">
+  <h1>ニュータウンの樹冠のつながり方</h1>
+  <p class="sub">多摩・港北・千葉の3つのニュータウンで、区域の樹冠が周りの樹林とどうつながるか（シジュウカラ 400m の試算）</p>
+  <div class="tabs" id="tabs"></div>
+  <div id="story"></div>
+
+  <div class="grp">区域</div>
+  <label class="lyr"><input type="checkbox" data-l="zones" checked><span class="sw" style="background:transparent;border:2px solid #111"></span>ニュータウンの区域</label>
+  <label class="lyr"><input type="checkbox" data-l="bands" checked><span class="sw" style="background:#e8a33d"></span>千葉: 区域界の帯（内側 0〜100m／外側）</label>
+
+  <div class="grp">樹冠パッチ（シジュウカラ）</div>
+  <label class="lyr"><input type="checkbox" data-l="patches" checked><span class="sw" style="background:#2f7d4f"></span>つながりへの寄与（dPC）</label>
+  <div class="ramp"><span style="background:#d9ead3"></span><span style="background:#93c47d"></span><span style="background:#38761d"></span><span style="background:#0b3d1f"></span></div>
+  <div class="rampl"><span>&lt;0.01</span><span>0.01–0.1</span><span>0.1–1</span><span>≥1 %</span></div>
+
+  <div class="grp">地形と開発前（千葉）</div>
+  <label class="lyr"><input type="checkbox" data-l="yatsu" checked><span class="sw" style="background:#c0392b"></span>谷津の斜面林らしい樹冠</label>
+  <label class="lyr"><input type="checkbox" data-l="paddy"><span class="sw" style="background:#5dade2"></span>1976 年の田（谷底の手がかり）</label>
+  <label class="lyr"><input type="checkbox" data-l="hill" checked><span class="sw" style="background:linear-gradient(90deg,#666,#eee)"></span>陰影起伏図（国土地理院）</label>
+
+  <div class="grp">背景</div>
+  <select id="base"><option value="pale">淡色地図</option><option value="photo">航空写真</option><option value="relief">色別標高図</option></select>
+
+  <p class="hint">パッチをクリックすると面積と dPC が出ます。</p>
+
+  <details>
+    <summary>読むときの注意</summary>
+    <ul>
+      <li>研究途中の試算です。数値は今後の検討で変わることがあります。</li>
+      <li>dPC は、そのパッチを取り除いたときに、解析範囲（区域＋3km）全体のつながり（PC）が何%減るかです。ここでは「パッチの中」と「パッチを通る流れ」の2成分の和を色にしています。</li>
+      <li>千葉の bridging は、区域を事業区域界で引いたときに成り立ちます。区域を内側へ 100m 引き直すと成り立ちません。</li>
+      <li>谷津の斜面林らしさは、傾斜 5°以上・台地面から 5m 以上低い・1976 年の田から 150m 以内、という試算用の仮の基準です。</li>
+      <li>千葉の区域界が谷津を避けているのは、1986 年の区域の縮小（2,912ha → 1,933ha）の結果とみられ、計画の意図とは言えません。</li>
+      <li>パッチの形は表示用に 5m で単純化しています。</li>
+    </ul>
+  </details>
+  <details>
+    <summary>データと出典</summary>
+    <ul>
+      <li>樹冠: CHMv2（Meta・WRI）の樹高、Sentinel-2 NDVI 2020、JAXA 高解像度土地利用土地被覆図 2020、Overture Maps の建物から作った 10m の区分</li>
+      <li>標高: 国土地理院 基盤地図情報 数値標高モデル 10m（標高タイル）</li>
+      <li>1976 年の土地利用: 国土数値情報 土地利用細分メッシュ（L03-b、1976 年）</li>
+      <li>区域: 各ニュータウンの事業区域・町丁目から作成</li>
+      <li>背景地図・陰影起伏図・色別標高図・航空写真: 国土地理院</li>
+      <li>CRS: 解析は EPSG:6677、表示は EPSG:4326 / Web メルカトル</li>
+    </ul>
+  </details>
+</div>
+<script>
+const NT = {
+  chiba:  { name:"千葉", bbox:[140.019,35.774,140.213,35.82],
+    story:"<b>区域の縁が、外の谷津の斜面林どうしをつなぐ（bridging）</b>区域の中の樹冠は 9% と少ないが、区域の樹冠を取り除いたときに失われるつながりの 56% が「つなぎ役」の成分。同じ形の区域を周りに 199 通り置いた中で 99 百分位（p≈0.015、コゲラも同じ）。担っているのは区域の縁の 100m の帯で、外の樹冠は台地面より約 6m 低い谷津の斜面林と読める。" },
+  tama:   { name:"多摩", bbox:[139.343,35.593,139.498,35.649],
+    story:"<b>区域の中の樹冠が多い（量）</b>区域の樹冠は 20% で3つの中で最も多い。つなぎ役の成分は 44% で、同じ形の配置の中で 94 百分位（p≈0.065）と、bridging 寄りの境目にある。型としては扱っていない。" },
+  kohoku: { name:"港北", bbox:[139.551,35.519,139.61,35.571],
+    story:"<b>中どうしの比は、区域の形の効果</b>区域の中どうしのつながりの比（0.24）は、同じ形の配置の中で 66 百分位で、特別ではない。区域の dPC が大きいのは、周りの樹冠が細かく分かれていることによる。型としては扱っていない。" }
+};
+const TILE = k => ({ type:"raster", tiles:[`https://cyberjapandata.gsi.go.jp/xyz/${k}/{z}/{x}/{y}.${k==="seamlessphoto"?"jpg":"png"}`], tileSize:256,
+  attribution:'<a href="https://maps.gsi.go.jp/development/ichiran.html" target="_blank">国土地理院</a>' });
+const map = new maplibregl.Map({
+  container:"map", bounds:NT.chiba.bbox, fitBoundsOptions:{ padding:{ top:30, bottom:30, left:360, right:30 } }, hash:true,
+  style:{ version:8, sources:{ pale:TILE("pale"), photo:TILE("seamlessphoto"), relief:TILE("relief"), hill:{...TILE("hillshademap"), maxzoom:16} },
+    layers:[
+      { id:"pale", type:"raster", source:"pale" },
+      { id:"photo", type:"raster", source:"photo", layout:{visibility:"none"} },
+      { id:"relief", type:"raster", source:"relief", layout:{visibility:"none"}, paint:{"raster-opacity":0.8} },
+      { id:"hill", type:"raster", source:"hill", paint:{"raster-opacity":0.35} }
+    ] }
+});
+map.addControl(new maplibregl.NavigationControl(), "top-right");
+map.addControl(new maplibregl.ScaleControl({ unit:"metric" }), "bottom-right");
+
+const pad = () => innerWidth > 600 ? { top:30, bottom:30, left:360, right:30 } : 20;
+const tabs = document.getElementById("tabs"), story = document.getElementById("story");
+function pick(code, fly=true) {
+  for (const b of tabs.children) b.setAttribute("aria-pressed", b.dataset.c === code);
+  story.innerHTML = NT[code].story;
+  if (fly) map.fitBounds(NT[code].bbox, { padding:pad(), duration:1200 });
+}
+for (const [c, v] of Object.entries(NT)) {
+  const b = document.createElement("button"); b.textContent = v.name; b.dataset.c = c; b.onclick = () => pick(c);
+  tabs.appendChild(b);
+}
+pick("chiba", false);
+
+const GROUPS = { zones:["zones-line"], bands:["bands-fill"], patches:["patches-tama","patches-kohoku","patches-chiba"],
+                 yatsu:["yatsu-fill"], paddy:["paddy-fill"], hill:["hill"] };
+const dpcColor = ["step", ["get","dpc"], "#d9ead3", 0.01, "#93c47d", 0.1, "#38761d", 1, "#0b3d1f"];
+
+map.on("load", () => {
+  const add = (id, file) => map.addSource(id, { type:"geojson", data:`data/${file}` });
+  add("zones","zones.geojson"); add("bands","chiba_bands.geojson"); add("yatsu","chiba_yatsu.geojson"); add("paddy","chiba_paddy1976.geojson");
+  map.addLayer({ id:"paddy-fill", type:"fill", source:"paddy", layout:{visibility:"none"}, paint:{ "fill-color":"#5dade2", "fill-opacity":0.45 } });
+  map.addLayer({ id:"bands-fill", type:"fill", source:"bands",
+    paint:{ "fill-color":["match",["get","order"],1,"#e8a33d",2,"#f5d29a","#fbeccd"], "fill-opacity":0.45 } });
+  for (const c of ["tama","kohoku","chiba"]) {
+    add("p-"+c, `patches_${c}.geojson`);
+    map.addLayer({ id:"patches-"+c, type:"fill", source:"p-"+c,
+      paint:{ "fill-color":dpcColor, "fill-opacity":0.85, "fill-outline-color":["case",["get","in_zone"],"#000","rgba(0,0,0,0)"] } });
+  }
+  map.addLayer({ id:"yatsu-fill", type:"fill", source:"yatsu", paint:{ "fill-color":"#c0392b", "fill-opacity":0.75 } });
+  map.addLayer({ id:"zones-line", type:"line", source:"zones", paint:{ "line-color":"#111", "line-width":2.2 } });
+
+  for (const cb of document.querySelectorAll("input[data-l]")) {
+    const set = () => GROUPS[cb.dataset.l].forEach(id => map.setLayoutProperty(id, "visibility", cb.checked ? "visible" : "none"));
+    cb.onchange = set; set();
+  }
+  for (const c of ["tama","kohoku","chiba"]) {
+    map.on("click", "patches-"+c, e => {
+      const p = e.features[0].properties;
+      new maplibregl.Popup().setLngLat(e.lngLat).setHTML(
+        `<b>樹冠パッチ</b><br>面積 ${(+p.area_ha).toFixed(2)} ha<br>dPC ${(+p.dpc).toFixed(3)} %<br>${p.in_zone === true || p.in_zone === "true" ? "区域にかかる" : "区域の外"}`).addTo(map);
+    });
+    map.on("mouseenter", "patches-"+c, () => map.getCanvas().style.cursor = "pointer");
+    map.on("mouseleave", "patches-"+c, () => map.getCanvas().style.cursor = "");
+  }
+});
+
+document.getElementById("base").onchange = e => {
+  for (const id of ["pale","photo","relief"]) map.setLayoutProperty(id, "visibility", id === e.target.value ? "visible" : "none");
+};
+</script>
+</body>
+</html>
