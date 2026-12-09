@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>特別地区の緑と緩和容積</title>
+<meta name="claude:search" content="東京都区部の都市再生特別地区63地区を地図に示し、地区ごとの緑の価値、竣工後に増えた緑、緩和された床の価値、その比率を切り替えて色分けで見る研究用のWeb地図。地区をクリックすると数値と出典の確かさが出て、右の一覧は選んだ指標の順に並ぶ。下地は淡色の地図。">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@400;700;900&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 研究の作業図。新聞のグラフ面のように、結論の数字を先に、地図を大きく、注意書きは省かない。
+   IDEA: 都市計画図の「地区の色塗り」。容積の緩和(床)と増えた緑(植生)を同じ紙の上で比べる。
+   PICTURE: 63地区を色分けした地図そのもの。小さな地区は縮小時に丸で示す。
+   COLOUR and TYPE: 白地・墨、緑 #2f7d4a(植生)と朱 #d9541e(床・容積)の2色だけが意味を持つ。Zen Kaku Gothic New。
+   LAYOUT: 上に結論と3つの数字、その下に地図(左)と指標・一覧(右)。600px 以下は縦に積む。 */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#121514);--ink:light-dark(#151817,#e9ece9);--mute:light-dark(#5b625e,#a3aba6);--line:light-dark(#dfe3e0,#2c3330);--panel:light-dark(#f4f6f4,#1a1f1d);--g:#2f7d4a;--o:#d9541e}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Zen Kaku Gothic New",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(20px,3vw,40px) max(4vw,16px)}
+h1{font-size:clamp(24px,3.4vw,38px);line-height:1.15;margin:0 0 6px;text-wrap:balance;font-weight:900}
+.lede{color:var(--mute);margin:0 0 18px;max-width:72ch}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:12px}
+.kpi{border-top:3px solid var(--ink);padding:8px 0}
+.kpi b{display:block;font-size:clamp(24px,3vw,32px);line-height:1.1;font-weight:900;white-space:nowrap}
+.kpi.g{border-color:var(--g)}.kpi.g b{color:var(--g)}.kpi.o{border-color:var(--o)}.kpi.o b{color:var(--o)}
+.kpi span{font-size:14px;color:var(--mute)}
+.main{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+#map{height:min(78vh,760px);min-height:420px;background:#eef0ee}
+.side{padding:16px;background:var(--panel);display:flex;flex-direction:column;gap:12px;max-height:min(78vh,760px);overflow:auto}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+.seg button{font:inherit;font-size:14px;min-height:40px;padding:6px 12px;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:20px;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button:focus-visible,input:focus-visible{outline:3px solid var(--o);outline-offset:2px}
+.def{font-size:14px;color:var(--mute);margin:0}
+.leg{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:13px}
+.leg i{display:inline-block;width:14px;height:14px;border-radius:3px;margin-right:5px;vertical-align:-2px;border:1px solid #0002}
+label.tg{font-size:14px;display:flex;gap:8px;align-items:center;min-height:32px}
+label.tg input{width:18px;height:18px}
+.list{display:flex;flex-direction:column;gap:2px}
+.row{display:grid;grid-template-columns:minmax(0,1fr) 92px;gap:8px;align-items:center;padding:5px 6px;border-radius:6px;cursor:pointer;font-size:14px;border:0;background:none;color:inherit;font-family:inherit;text-align:left;width:100%}
+.row:hover,.row.on{background:var(--bg)}
+.row .n{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.row .bar{position:relative;height:18px}
+.row .bar s{position:absolute;top:3px;bottom:3px;left:0;border-radius:2px;text-decoration:none}
+.row .bar em{position:absolute;right:0;top:-1px;font-style:normal;font-size:12px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.leaflet-container{font-family:inherit}
+.pop h3{margin:0 0 2px;font-size:16px}.pop .sub{color:#5b625e;font-size:12px;margin-bottom:6px}
+.pop table{border-collapse:collapse;font-size:13px;width:100%;table-layout:fixed}.pop td:first-child{width:44%}.pop td{padding:2px 6px 2px 0;vertical-align:top}.pop td:last-child{text-align:right;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.pop .h td{padding-top:7px;font-weight:700;color:#2f7d4a}.pop .h.o td{color:#d9541e}
+.notes{max-width:78ch}.notes h2{font-size:20px;margin:0 0 8px}.notes li{margin-bottom:6px}.notes p{margin:0 0 10px}
+.small{font-size:13px;color:var(--mute)}
+#load{position:absolute;inset:0;display:grid;place-items:center;font-size:15px;color:var(--mute);z-index:500;pointer-events:none}
+@media(max-width:900px){.main{grid-template-columns:minmax(0,1fr)}.side{max-height:none}#map{height:62vh}}
+</style>
+</head>
+<body>
+<header class="band">
+  <h1>容積の緩和で生まれた床の価値に比べ、竣工後に増えた緑の価値は全体で約0.006%</h1>
+  <p class="lede">東京都区部の都市再生特別地区63地区。緑の価値は InVEST（雨水・炭素・暑さ・メンタル）の資産額、増えた緑は竣工年を基準にした DiD、緩和された床は延べ面積の実績から出した値です。</p>
+  <div class="kpis" id="kpis"><div class="kpi"><b>…</b><span>読み込み中</span></div></div>
+</header>
+<section class="main">
+  <div style="position:relative"><div id="map" role="region" aria-label="地図"></div><div id="load">地図データを読み込み中…</div></div>
+  <aside class="side">
+    <div class="seg" id="seg" role="group" aria-label="色分けの指標"></div>
+    <p class="def" id="def"></p>
+    <div class="leg" id="leg"></div>
+    <label class="tg"><input type="checkbox" id="kin" checked> 都市再生緊急整備地域（町丁目の近似）を線で表示</label>
+    <div class="small" id="cnt"></div>
+    <div class="list" id="list"></div>
+  </aside>
+</section>
+<section class="band notes">
+  <h2>数字の出し方と注意</h2>
+  <ul>
+    <li><b>緑の価値</b>: 地区内の緑（Landsat の NDVI≧0.4、2024年夏と、JAXA 高解像度土地被覆図 2022 の自然系の画素）に、InVEST と原単位で出した雨水・炭素吸収・暑さの軽減・メンタルヘルスの便益を掛け、割引率4%（参考に1%）の資産額にした中央値。</li>
+    <li><b>竣工後に増えた緑</b>: 竣工の前後で、地区の緑の割合の変化から周りの比較地域の変化を引いた値（DiD、%ポイント）に敷地の画素数を掛けた面積。竣工から5年以上たつ26地区だけ。値が負の地区もあります。</li>
+    <li><b>緩和された床</b>: 実際の容積対象延べ面積 − 敷地 × 基準容積率。延べ面積は都の再開発事業の資料（kushi_data）と各社の公表値から。床の価値は500m以内の地価公示（2026年）を容積率で割った一種単価の中央値。</li>
+    <li><b>区分</b>: A 地上の大きな緑地／B 地上の中規模の緑／C 屋上・立体緑化／D 舗装広場・歩行者空間など（緑の記載なし）。30地区について公表資料から外部脳が分類したもの。</li>
+    <li><b>確かさ</b>: 🟢 資料で確認、🟡 推定を含む（地区との対応づけ、延べ面積からの近似など）。神田駿河台三丁目９・銀座四丁目６・西新宿一丁目７は延べ面積の実績が取れず、緩和の実績は空欄です。</li>
+    <li>緊急整備地域の線は町丁目でなぞった近似で、公式の区域ではありません（区域の GIS は公開されていません）。</li>
+  </ul>
+  <p class="small">出典: 下地 国土地理院 淡色地図（地理院タイル）／地価公示 国土数値情報 L01（2026年）／用途地域 国土交通省 都市計画決定GIS（R7）／容積率の最高限度 内閣府 都市再生特別地区の決定状況（R8.4.1）・東京都 都市計画決定一覧／緑 Landsat（USGS）・JAXA 高解像度土地利用土地被覆図 2022。作成 2026-12-09、研究途中の暫定値です。</p>
+</section>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const nf=(v,d=1)=>v==null?'—':Number(v).toLocaleString('ja-JP',{minimumFractionDigits:d,maximumFractionDigits:d});
+const oku=v=>{if(v==null)return'—';const a=Math.abs(v);if(a>=10000){const c=Math.floor(a/10000),r=Math.round(a-c*10000);return(v<0?'−':'')+c+'兆'+(r?r.toLocaleString('ja-JP')+'億':'')+'円'}return nf(v,a<10?2:0)+'億円'};
+const GREENS=['#e3f1e6','#b5dcbf','#7cbf8e','#3f9a5c','#1f6b3a'],ORS=['#fbe6dc','#f5bf9f','#eb8f60','#d9541e','#97340f'];
+const DIV=['#a5672a','#d9b48a','#eeeeea','#9ccfa9','#2f7d4a'];
+const CLS={A:['#1f6b3a','A 地上の大きな緑地'],B:['#7cbf8e','B 地上の中規模の緑'],C:['#e0b43c','C 屋上・立体緑化'],D:['#9aa09c','D 舗装広場など（緑の記載なし）'],'未竣工':['#ffffff','未竣工']};
+const M={
+ cls:{lab:'区分',def:'緑の公共貢献の中身で分けた区分（30地区）。区分の無い地区は白抜き。',cat:true},
+ gv4:{lab:'緑の価値',def:'地区内の緑の価値（資産額・割引率4%・中央値、億円）。63地区。',pal:GREENS,f:v=>oku(v)},
+ add:{lab:'増えた緑',def:'竣工後に増えた緑（DiD、ha）。竣工から5年以上の26地区。茶は減少。',pal:DIV,div:true,f:v=>nf(v,3)+' ha'},
+ bonv:{lab:'緩和の価値',def:'実際に緩和された床の価値（億円、延べ面積の実績から）。23地区。',pal:ORS,f:v=>oku(v)},
+ ratio:{lab:'緑÷緩和',def:'増えた緑の価値 ÷ 緩和された床の価値（%）。23地区。負は緑が減った地区。',pal:DIV,div:true,f:v=>nf(v,4)+'%'}
+};
+let D,map,poly,dots,kin,st={m:'ratio',sel:null};
+const brk={};
+function breaks(k){const vs=D.tokku.features.map(f=>f.properties[k]).filter(v=>v!=null);
+  if(M[k].div){const pos=vs.filter(v=>v>0).sort((a,b)=>a-b),neg=vs.filter(v=>v<0).sort((a,b)=>a-b);const q=(a,p)=>a.length?a[Math.min(a.length-1,Math.floor(p*a.length))]:0;return{neg:q(neg,.5),pos:q(pos,.5)}}
+  const s=vs.sort((a,b)=>a-b);return[.2,.4,.6,.8].map(p=>s[Math.floor(p*(s.length-1))])}
+function col(p){const k=st.m,v=k==='cls'?p.cls:p[k];
+  if(k==='cls')return v&&CLS[v]?CLS[v][0]:null;
+  if(v==null)return null;const b=brk[k];
+  if(M[k].div){if(Math.abs(v)<1e-9)return DIV[2];return v<0?(v<=b.neg?DIV[0]:DIV[1]):(v>=b.pos?DIV[4]:DIV[3])}
+  let i=0;while(i<4&&v>b[i])i++;return M[k].pal[i]}
+function style(f){const c=col(f.properties),on=st.sel===f.properties.name;return{color:on?'#d9541e':'#151817',weight:on?3:1,fillColor:c||'#ffffff',fillOpacity:c?.85:.25,dashArray:c?null:'3 3'}}
+function legend(){const k=st.m;let h='';
+  if(k==='cls')h=Object.values(CLS).map(([c,l])=>`<span><i style="background:${c}"></i>${esc(l)}</span>`).join('')+'<span><i style="background:#fff;border-style:dashed"></i>区分なし</span>';
+  else if(M[k].div){const b=brk[k];h=[[DIV[0],'減少（大）'],[DIV[1],'減少'],[DIV[3],'増加'],[DIV[4],`増加（${M[k].f(b.pos)}以上）`]].map(([c,l])=>`<span><i style="background:${c}"></i>${esc(l)}</span>`).join('')+'<span><i style="background:#fff;border-style:dashed"></i>値なし</span>'}
+  else{const b=brk[k],p=M[k].pal;h=p.map((c,i)=>`<span><i style="background:${c}"></i>${i===0?'〜'+esc(M[k].f(b[0])):i===4?esc(M[k].f(b[3]))+'〜':esc(M[k].f(b[i]))+'〜'}</span>`).join('')+'<span><i style="background:#fff;border-style:dashed"></i>値なし</span>'}
+  $('leg').innerHTML=h;$('def').textContent=M[k].def}
+function pop(p){const r=(a,b)=>`<tr><td>${esc(a)}</td><td>${esc(b)}</td></tr>`,H=(t,o)=>`<tr class="h${o?' o':''}"><td colspan="2">${esc(t)}</td></tr>`;
+  return `<div class="pop"><h3>${esc(p.name)}</h3><div class="sub">${esc(p.area)}・${p.ha} ha・当初決定 ${p.year}年${p.done?'・竣工 '+p.done+'年':''}</div><table>`+
+  (p.bldg?r('主な建物',p.bldg):'')+(p.cls?r('区分',CLS[p.cls]?CLS[p.cls][1]:p.cls):'')+(p.pub?r('地上の緑の公共貢献',p.pub):'')+
+  H('緑の価値（InVEST）')+r('地区内の緑',nf(p.gha,2)+' ha')+r('資産額 4%（中央）',oku(p.gv4))+r('　幅（低〜高）',oku(p.gv4lo)+' 〜 '+oku(p.gv4hi))+r('資産額 1%（中央）',oku(p.gv1))+r('決定年 DiD の効果',p.did==null?'—':nf(p.did,1)+' pt')+
+  (p.add!=null?H('竣工後に増えた緑')+r('DiD の効果',nf(p.dD,1)+' pt')+r('増えた緑',nf(p.add,3)+' ha')+r('その価値 4%',oku(p.addv))+r('1年あたり 4%',nf(p.addy,2)+' 百万円'):'')+
+  (p.fmax!=null?H('容積の緩和',1)+r('最高限度 ／ 基準容積率',nf(p.fmax,0)+'% ／ '+nf(p.fbase,0)+'%')+r('緩和された床（区域から）',nf(p.bon,1)+' 万㎡')+r('緩和された床（実績）',p.bonA==null?'取れず':nf(p.bonA,1)+' 万㎡')+r('床の単価',nf(p.unit,0)+' 万円/㎡')+r('緩和の価値（実績）',oku(p.bonv))+r('緑 ÷ 緩和',p.ratio==null?'—':nf(p.ratio,4)+'%')+r('緩和1万㎡あたりの緑',p.per==null?'—':nf(p.per,0)+' ㎡')+r('延べ面積の出し方',(p.how||'—')+' '+(p.conf||'')):'')+
+  '</table></div>'}
+function list(){const k=st.m;let fs=D.tokku.features.map(f=>f.properties);
+  if(k==='cls'){const o={A:0,B:1,C:2,D:3,'未竣工':4};fs=fs.filter(p=>p.cls).sort((a,b)=>(o[a.cls]-o[b.cls])||((b.add??-9)-(a.add??-9)))}
+  else fs=fs.filter(p=>p[k]!=null).sort((a,b)=>b[k]-a[k]);
+  $('cnt').textContent=`${fs.length}地区（${k==='cls'?'区分順':'大きい順'}）`;
+  const mx=k==='cls'?1:Math.max(...fs.map(p=>Math.abs(p[k])))||1;
+  $('list').innerHTML=fs.map(p=>{const v=k==='cls'?null:p[k],w=v==null?0:Math.max(2,Math.abs(v)/mx*100);const c=col(p)||'#ccc';
+   return `<button class="row${st.sel===p.name?' on':''}" data-n="${esc(p.name)}"><span class="n">${esc(p.name)}</span><span class="bar">${k==='cls'?`<em>${esc(p.cls)}</em>`:`<s style="width:${w*0.55}%;background:${c}"></s><em>${esc(M[k].f(v))}</em>`}</span></button>`}).join('')}
+function redraw(){poly.setStyle(style);dots.eachLayer(l=>{const c=col(l.feature.properties);l.setStyle({fillColor:c||'#fff',fillOpacity:c?.95:.4,color:st.sel===l.feature.properties.name?'#d9541e':'#151817'})});legend();list();
+  for(const b of $('seg').children)b.setAttribute('aria-pressed',b.dataset.k===st.m)}
+function select(n,fly){st.sel=n;const f=D.tokku.features.find(f=>f.properties.name===n);if(!f)return;redraw();
+  const ll=[f.properties.pt[1],f.properties.pt[0]],h=Math.max(200,$('map').clientHeight-120);
+  const open=()=>L.popup({maxWidth:380,minWidth:Math.min(300,$('map').clientWidth-60),maxHeight:h}).setLatLng(ll).setContent(pop(f.properties)).openOn(map);
+  if(fly){map.closePopup();map.once('moveend',open);map.flyTo(ll,Math.max(map.getZoom(),16),{duration:.6})}else open()}
+function kpis(){const S=D.summary,fa=S.far.find(r=>r['対象']==='全体'),fA=S.far.find(r=>r['対象'].startsWith('A')),g=S.green.find(r=>r['対象']==='全体');
+  $('kpis').innerHTML=[
+   ['g',nf(g['増えた緑ha'],2)+' ha',`竣工後に増えた緑（${g['地区数']}地区）。その価値 ${oku(g['資産4%_億円'])}（95%幅 ${nf(g['資産4%_95%下_億円'],2)}〜${nf(g['資産4%_95%上_億円'],2)}億円）`],
+   ['o',oku(fa['緩和の価値_実績_億円']),`実際に緩和された床 ${nf(fa['緩和_床万m2_実績'],1)}万㎡ の価値（${fa['実績が取れた地区']}地区）`],
+   ['',nf(fa['緑_対_緩和_実績_%'],3)+'%',`増えた緑の価値 ÷ 緩和の価値。地上の大きな緑地（A）だけなら ${nf(fA['緑_対_緩和_実績_%'],3)}%`]
+  ].map(([c,b,s])=>`<div class="kpi ${c}"><b>${esc(b)}</b><span>${esc(s)}</span></div>`).join('')}
+async function init(){
+  const r=await fetch('data.json');D=await r.json();
+  for(const k of Object.keys(M))if(k!=='cls')brk[k]=breaks(k);
+  const b=D.bounds,bb=L.latLngBounds([b[1],b[0]],[b[3],b[2]]);
+  map=L.map('map',{minZoom:10,maxZoom:18,maxBounds:bb.pad(1)});
+  L.tileLayer('https://cyberjapandata.gsi.go.jp/xyz/pale/{z}/{x}/{y}.png',{maxNativeZoom:18,attribution:'<a href="https://maps.gsi.go.jp/development/ichiran.html" target="_blank" rel="noopener">地理院タイル（淡色地図）</a>'}).addTo(map);
+  kin=L.geoJSON(D.kinkyu,{style:{color:'#d9541e',weight:1.5,fill:false,dashArray:'6 4'},interactive:false}).addTo(map);
+  poly=L.geoJSON(D.tokku,{style,onEachFeature:(f,l)=>l.on('click',()=>select(f.properties.name,false))}).addTo(map);
+  dots=L.geoJSON({type:'FeatureCollection',features:D.tokku.features.map(f=>({type:'Feature',properties:f.properties,geometry:{type:'Point',coordinates:f.properties.pt}}))},
+    {pointToLayer:(f,ll)=>L.circleMarker(ll,{radius:6,weight:1,color:'#151817'}),onEachFeature:(f,l)=>l.on('click',()=>select(f.properties.name,true))});
+  const zd=()=>{if(map.getZoom()<15){if(!map.hasLayer(dots))dots.addTo(map)}else if(map.hasLayer(dots))map.removeLayer(dots)};
+  map.on('zoomend',zd);map.fitBounds(bb.pad(-0.08));zd();
+  $('seg').innerHTML=Object.entries(M).map(([k,m])=>`<button data-k="${k}" aria-pressed="false">${esc(m.lab)}</button>`).join('');
+  $('seg').addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;st.m=t.dataset.k;try{localStorage.setItem('pj96m',st.m)}catch(_){}redraw()});
+  $('list').addEventListener('click',e=>{const t=e.target.closest('.row');if(t)select(t.dataset.n,true)});
+  $('kin').addEventListener('change',e=>e.target.checked?kin.addTo(map):map.removeLayer(kin));
+  try{const s=localStorage.getItem('pj96m');if(s&&M[s])st.m=s}catch(_){}
+  kpis();redraw();$('load').remove();
+  new ResizeObserver(()=>map.invalidateSize()).observe($('map'));
+}
+init().catch(e=>{$('load').textContent='データを読み込めませんでした: '+e.message});
+}
+</script>
+</body>
+</html>
