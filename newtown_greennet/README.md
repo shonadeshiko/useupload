@@ -29,7 +29,11 @@ python -m http.server 8765
 
 ## 出典
 
-- 樹冠: CHMv2（Meta・WRI）の樹高、Sentinel-2 NDVI 2020（Copernicus）、JAXA 高解像度土地利用土地被覆図 2020、Overture Maps の建物から作った 10m の区分
+- 樹冠: 次のデータを加工して作った 10m の区分
+  - 樹高: Meta and World Resources Institute (WRI) - 2026. Version 2 High Resolution Canopy Height Maps (CHMv2). Source imagery for CHM © 2016 Vantor. ライセンス [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)（[AWS Open Data Registry](https://registry.opendata.aws/dataforgood-fb-forestsv2/)、Brandt et al. 2026, *Scientific Data* 13:1613, doi:10.1038/s41597-026-07882-0）
+  - NDVI: Contains modified Copernicus Sentinel data 2020
+  - JAXA 高解像度土地利用土地被覆図 2020
+  - 建物: Overture Maps（© OpenStreetMap contributors、ODbL を含む）
 - 標高: 国土地理院 基盤地図情報 数値標高モデル 10m（標高タイル）
 - 1976 年の土地利用: 国土数値情報 土地利用細分メッシュ（L03-b、1976 年）
 - 背景地図: 国土地理院

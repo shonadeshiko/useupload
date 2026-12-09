@@ -75,7 +75,13 @@
   <details>
     <summary>データと出典</summary>
     <ul>
-      <li>樹冠: CHMv2（Meta・WRI）の樹高、Sentinel-2 NDVI 2020、JAXA 高解像度土地利用土地被覆図 2020、Overture Maps の建物から作った 10m の区分</li>
+      <li>樹冠: 次のデータから作った 10m の区分（元データを加工しています）
+        <ul>
+          <li>樹高: Meta and World Resources Institute (WRI) - 2026. Version 2 High Resolution Canopy Height Maps (CHMv2). Source imagery for CHM © 2016 Vantor. <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank">CC BY 4.0</a>（<a href="https://registry.opendata.aws/dataforgood-fb-forestsv2/" target="_blank">AWS</a>、2026 年に取得）</li>
+          <li>NDVI: Contains modified Copernicus Sentinel data 2020</li>
+          <li>JAXA 高解像度土地利用土地被覆図 2020</li>
+          <li>建物: Overture Maps（© OpenStreetMap contributors、ODbL を含む）</li>
+        </ul></li>
       <li>標高: 国土地理院 基盤地図情報 数値標高モデル 10m（標高タイル）</li>
       <li>1976 年の土地利用: 国土数値情報 土地利用細分メッシュ（L03-b、1976 年）</li>
       <li>区域: 各ニュータウンの事業区域・町丁目から作成</li>
@@ -94,7 +100,7 @@ const NT = {
     story:"<b>中どうしの比は、区域の形の効果</b>区域の中どうしのつながりの比（0.24）は、同じ形の配置の中で 66 百分位で、特別ではない。区域の dPC が大きいのは、周りの樹冠が細かく分かれていることによる。型としては扱っていない。" }
 };
 const TILE = k => ({ type:"raster", tiles:[`https://cyberjapandata.gsi.go.jp/xyz/${k}/{z}/{x}/{y}.${k==="seamlessphoto"?"jpg":"png"}`], tileSize:256,
-  attribution:'<a href="https://maps.gsi.go.jp/development/ichiran.html" target="_blank">国土地理院</a>' });
+  attribution:'<a href="https://maps.gsi.go.jp/development/ichiran.html" target="_blank">国土地理院</a> | 樹高: Meta/WRI CHMv2 (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank">CC BY 4.0</a>) を加工 | 国土数値情報 L03-b' });
 const map = new maplibregl.Map({
   container:"map", bounds:NT.chiba.bbox, fitBoundsOptions:{ padding:{ top:30, bottom:30, left:360, right:30 } }, hash:true,
   style:{ version:8, sources:{ pale:TILE("pale"), photo:TILE("seamlessphoto"), relief:TILE("relief"), hill:{...TILE("hillshademap"), maxzoom:16} },
