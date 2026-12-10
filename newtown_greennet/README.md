@@ -13,6 +13,7 @@
 | 谷津の斜面林らしい樹冠 | `data/chiba_yatsu.geojson` | 傾斜 5°以上・台地面から 5m 以上低い・1976 年の田から 150m 以内の樹冠（試算用の仮の基準） |
 | 1976 年の田 | `data/chiba_paddy1976.geojson` | 国土数値情報 土地利用細分メッシュ 1976 の「田」 |
 | シナリオ | `data/scenario_{tama,kohoku,chiba}.geojson`、`data/scenarios.json` | 改善2つ・退廃2つで変える場所と、シナリオごとの ECA・区域の dPC（`newtown_greennet/36_scenarios.py`） |
+| シナリオの後の dPC | `data/dpc_<NT>_<シナリオ>.png` | シナリオの後に計算し直した各パッチの dPC を4段に塗った画像（EPSG:3857・10m）。容量を抑えるため GeoJSON にしていない |
 
 シナリオ（どれも「その場所の緑を全部変えたら」という上限の試算。実際の計画ではない）:
 
