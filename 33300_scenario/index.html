@@ -1,0 +1,204 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>3-30-300 の介入シナリオ（墨田区・世田谷区、試算）</title>
+<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
+<script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+<style>
+  :root { --ink:#1f2933; --muted:#52606d; --line:#d5dbe1; --bg:#fff; }
+  html, body { margin:0; height:100%; font-family:"Hiragino Sans","Yu Gothic UI","Meiryo",sans-serif; color:var(--ink); background:var(--bg); }
+  #map { position:absolute; inset:0; }
+  #panel { position:absolute; top:12px; left:12px; width:340px; max-height:calc(100% - 48px); overflow:auto; background:var(--bg); box-sizing:border-box;
+           border:1px solid var(--line); border-radius:8px; padding:14px; font-size:13px; line-height:1.55; box-shadow:0 1px 6px rgba(0,0,0,.15); }
+  h1 { font-size:16px; margin:0 0 2px; }
+  .sub { color:var(--muted); margin:0 0 8px; }
+  .grp { font-weight:600; margin:10px 0 4px; }
+  .seg { display:grid; gap:4px; }
+  .seg.c2 { grid-template-columns:repeat(2,1fr); } .seg.c3 { grid-template-columns:repeat(3,1fr); }
+  .seg button { padding:6px 4px; font:inherit; font-size:12.5px; background:#f4f5f7; color:var(--ink); border:1px solid var(--line); border-radius:6px; cursor:pointer; text-align:center; }
+  .seg button[aria-pressed="true"] { background:var(--ink); color:#fff; border-color:transparent; }
+  #sclist button { text-align:left; }
+  label.chk { display:flex; align-items:center; gap:6px; margin:8px 0 0; cursor:pointer; }
+  #summary { background:#f7f8fa; border-radius:6px; padding:8px 10px; margin:10px 0 0; }
+  #summary table { width:100%; border-collapse:collapse; font-size:12.5px; }
+  #summary td, #summary th { padding:2px 4px; text-align:right; } #summary th:first-child, #summary td:first-child { text-align:left; }
+  #story { margin:8px 0 0; }
+  .ramp { display:flex; margin:4px 0 0; } .ramp span { flex:1; height:10px; }
+  .rampl { display:flex; justify-content:space-between; color:var(--muted); font-size:11px; }
+  .hint { color:var(--muted); font-size:12px; margin:4px 0 0; }
+  details { margin-top:10px; border-top:1px solid var(--line); padding-top:8px; }
+  summary { cursor:pointer; font-weight:600; }
+  ul { margin:6px 0 0; padding-left:17px; }
+  .maplibregl-popup-content { font-size:12.5px; line-height:1.6; }
+  @media (max-width:600px){ #panel{ left:8px; right:8px; width:auto; top:auto; bottom:28px; max-height:45%; } }
+</style>
+</head>
+<body>
+<div id="map"></div>
+<div id="panel">
+  <h1>3-30-300 の介入シナリオ（試算）</h1>
+  <p class="sub">3-30-300 の基準値（窓から木が<b>3</b>本見える／周りの樹冠率<b>30</b>%／公園まで<b>300</b>m）で、木を植えたらどこがどれだけ満たすようになるか。墨田区と世田谷区の住居建物を H3 の六角形に集計（住む人数で重み付け）。</p>
+
+  <div class="grp">区</div>
+  <div class="seg c2" id="wards"></div>
+
+  <div class="grp">シナリオ</div>
+  <div class="seg" id="sclist"></div>
+
+  <div class="grp">表示する指標</div>
+  <div class="seg c2" id="metrics"></div>
+  <label class="chk"><input type="checkbox" id="diff"> 現状からの増加を表示</label>
+
+  <div id="legend"></div>
+  <div id="summary"></div>
+  <div id="story"></div>
+
+  <details>
+    <summary>このシナリオの作り方</summary>
+    <ul>
+      <li><b>街路樹 10m間隔</b>: 区内の全道路（国土数値情報 N13）に10mおきに植える。狭い道にも植える上限寄りの仮定。</li>
+      <li><b>面の緑化</b>: 東京都 令和3年度 土地利用現況の、学校・公共施設、公園・運動場、駐車場・空地、集合住宅の敷地で、建物でも既存の樹冠でもない地面に、割合 F だけ植える。F は仮定（運動場・駐車場の機能をどこまで残すか）。</li>
+      <li>木は1本の樹冠が半径4m（成木）。育つまでの年数は見ていない。</li>
+      <li><b>基準値</b>（Konijnendijk の 3-30-300）: <b>「3」</b>= 建物の外周30m以内に、他の建物に遮られない木（樹高3m以上の樹頂点）が3本以上。<b>「30」</b>= 住居から半径250mの樹冠率が30%以上。<b>「300」</b>= 0.5ha以上の公園まで道路距離300m以内。</li>
+      <li><b>公園の新設</b>: 駐車場・未利用地などの空地をまとめて0.5ha以上になる所を公園にし、建物を除いた空いている地面が0.5ha以上の学校の校庭を開放する（どちらも上限寄りの仮定。所有者・開放時間は見ていない）。「300」が動くのはこのシナリオだけ。距離の測り方は既存の公園と同じ（公園から30m以内の道路を入口とする）。</li>
+      <li><b>満たす基準の数</b>: 3つの基準のうち満たす数（0〜3）の、住む人数で重みを付けた平均。<b>足りない基準</b>: 六角形の中で最も多くの人に当てはまる、足りない基準の組み合わせ。</li>
+      <li>達成率は、延床（建築面積×階数）の比で人が住むと仮定した重み付き。階数が分からない建物は補っている。</li>
+    </ul>
+  </details>
+  <details>
+    <summary>読むときの注意</summary>
+    <ul>
+      <li>研究途中の試算。樹冠（CHMv2）は実測と照らし合わせておらず、少なめに出ている可能性がある。</li>
+      <li>河川敷には植樹の制限があり、上限シナリオには実際には植えられない場所が含まれる。</li>
+      <li>棟数の少ない六角形も表示している。1棟だけの六角形は、その建物の判定そのものを示す。</li>
+      <li>健康の効果（暑さによる死亡など）は、この地図には載せていない。</li>
+    </ul>
+  </details>
+  <p class="hint">出典: 樹高 Meta/WRI CHMv2（CC BY 4.0）を加工、建物 Overture Maps、道路 国土数値情報 N13、土地利用 東京都 令和3年度土地利用現況（区部）を加工、背景 国土地理院。</p>
+</div>
+<script>
+const WARDS = ["墨田区", "世田谷区"];
+// 指標。基準値: 「3」= 見える木3本、「30」= 樹冠率30%、「300」= 公園まで300m
+const METRICS = [
+  {k:"k",   label:"満たす基準の数"},
+  {k:"t",   label:"足りない基準"},
+  {k:"all", label:"すべて達成"},
+  {k:"3",   label:"「3」達成"},
+  {k:"30",  label:"「30」達成"},
+  {k:"300", label:"「300」達成"},
+  {k:"c",   label:"樹冠率250m"}
+];
+// 足りない基準の型(ビット: 「3」=1、「30」=2、「300」=4)
+const TYPES = [
+  {c:0, label:"すべて満たす",          col:"#1a9850"},
+  {c:1, label:"「3」だけ足りない",      col:"#a6d96a"},
+  {c:2, label:"「30」だけ足りない",     col:"#66bd63"},
+  {c:4, label:"「300」だけ足りない",    col:"#4575b4"},
+  {c:3, label:"「3」と「30」が足りない", col:"#fdae61"},
+  {c:6, label:"「30」と「300」が足りない", col:"#9e9ac8"},
+  {c:5, label:"「3」と「300」が足りない", col:"#f4a582"},
+  {c:7, label:"どれも満たさない",       col:"#d73027"}
+];
+const STORY = {
+  "墨田区": "<b>墨田区</b>: 現状は「3」「30」「300」のどれも満たさない人が46%。街路樹で「3」はほぼ満たすが、「30」は空いている地面すべてに植えても住む人の13%。上限でも「30」と「300」が足りない人が半分残る。校庭開放と空地の公園化で「300」は45%→60%になるが、すべて満たす人は上限と組み合わせても11%（「30」が壁）。",
+  "世田谷区": "<b>世田谷区</b>: 街路樹と面の緑化を重ねると「30」が足し算以上に増える（2.9%＋1.7% → 14.1%）。上限ですべて満たす人は19%。届くのは西部の緑の塊の周りで、東部は「30」と「300」が足りないまま。校庭開放（133校）と空地の公園化で「300」は36%→70%、上限と組み合わせるとすべて満たす人は35%。"
+};
+const GREENS = ["#f7fcf5","#e5f5e0","#c7e9c0","#a1d99b","#74c476","#41ab5d","#238b45","#005a32"];
+const ORANGES = ["#fff5eb","#fee6ce","#fdd0a2","#fdae6b","#fd8d3c","#f16913","#d94801","#8c2d04"];
+const KPAL = [[0,"#d73027"],[1,"#fdae61"],[2,"#a6d96a"],[3,"#1a9850"]];
+let state = { ward:"墨田区", sc:"max", metric:"t", diff:false }, DATA;
+
+const TILE = k => ({ type:"raster", tiles:[`https://cyberjapandata.gsi.go.jp/xyz/${k}/{z}/{x}/{y}.png`], tileSize:256,
+  attribution:'<a href="https://maps.gsi.go.jp/development/ichiran.html" target="_blank">国土地理院</a> | 樹高: Meta/WRI CHMv2 (CC BY 4.0) を加工 | Overture Maps | 国土数値情報 N13 | 東京都 土地利用現況（区部）を加工' });
+const map = new maplibregl.Map({ container:"map", center:[139.75, 35.68], zoom:11, maxZoom:17,
+  style:{ version:8, sources:{ pale:TILE("pale") }, layers:[{ id:"pale", type:"raster", source:"pale" }] } });
+map.addControl(new maplibregl.NavigationControl(), "top-right");
+map.addControl(new maplibregl.ScaleControl({ unit:"metric" }), "bottom-right");
+
+const noDiff = () => state.metric === "t";
+const field = (sc, m) => `${sc}_${m}`;
+function btns(id, items, key, onclick) {
+  const el = document.getElementById(id); el.innerHTML = "";
+  items.forEach(it => { const b = document.createElement("button"); b.textContent = it.label;
+    b.setAttribute("aria-pressed", String(state[key] === it.k)); b.onclick = () => { state[key] = it.k; onclick(); }; el.appendChild(b); });
+}
+function ramp(pal, mx) { return ["interpolate", ["linear"], null, ...pal.flatMap((c, i) => [mx * i / (pal.length - 1), c])]; }
+function colorExpr() {
+  const m = state.metric, cur = ["get", field(state.sc, m)];
+  if (m === "t") return ["match", cur, ...TYPES.flatMap(t => [t.c, t.col]), "#ccc"];
+  if (state.diff && !noDiff()) {
+    const v = ["-", cur, ["get", field("now", m)]], mx = m === "k" ? 2 : (m === "c" ? 30 : 100);
+    const e = ramp(ORANGES, mx); e[2] = v; return e;
+  }
+  if (m === "k") return ["interpolate", ["linear"], cur, ...KPAL.flat()];
+  // 樹冠率は基準値30%で色を切る(30%以上を濃い緑)
+  if (m === "c") return ["step", cur, "#f7fcf5", 5, "#e5f5e0", 10, "#c7e9c0", 20, "#74c476", 30, "#00441b"];
+  const e = ramp(GREENS, 100); e[2] = cur; return e;
+}
+function legend() {
+  const m = state.metric, s = DATA.wards[state.ward].summary[state.sc];
+  if (m === "t") return `<div class="grp">足りない基準（六角形で最も多くの人に当てはまる組み合わせ）</div>` +
+    TYPES.map(t => `<div style="display:flex;align-items:center;gap:6px;margin:2px 0"><span class="sw" style="width:16px;height:12px;background:${t.col};border:1px solid rgba(0,0,0,.2)"></span>` +
+      `<span style="flex:1">${t.label}</span><span style="color:var(--muted)">区の${s.types[t.c]}%</span></div>`).join("");
+  if (state.diff && !noDiff()) { const mx = m === "k" ? 2 : (m === "c" ? 30 : 100);
+    return `<div class="grp">現状からの増加（${m === "k" ? "基準の数" : "ポイント"}）</div><div class="ramp">${ORANGES.map(x => `<span style="background:${x}"></span>`).join("")}</div>` +
+      `<div class="rampl"><span>0</span><span>${mx / 2}</span><span>${mx}+</span></div>`; }
+  if (m === "k") return `<div class="grp">満たす基準の数（0〜3、住む人数で重みを付けた平均）</div>` +
+    `<div class="ramp" style="background:linear-gradient(90deg,${KPAL.map(x => x[1]).join(",")});height:10px"></div><div class="rampl"><span>0 どれも</span><span>1</span><span>2</span><span>3 すべて</span></div>`;
+  if (m === "c") return `<div class="grp">樹冠率250m（基準値 30%）</div><div class="ramp">${["#f7fcf5","#e5f5e0","#c7e9c0","#74c476","#00441b"].map(x => `<span style="background:${x}"></span>`).join("")}</div>` +
+    `<div class="rampl"><span>0</span><span>5</span><span>10</span><span>20</span><span><b>30以上</b></span></div>`;
+  return `<div class="grp">${METRICS.find(x => x.k === m).label}（基準を満たす住む人の割合 %）</div><div class="ramp">${GREENS.map(x => `<span style="background:${x}"></span>`).join("")}</div>` +
+    `<div class="rampl"><span>0</span><span>50</span><span>100</span></div>`;
+}
+function render() {
+  btns("wards", WARDS.map(w => ({k:w, label:w})), "ward", () => { fly(); render(); });
+  btns("sclist", DATA.scenarios.map(s => ({k:s.key, label:s.label})), "sc", render);
+  btns("metrics", METRICS, "metric", render);
+  const d = document.getElementById("diff"); d.disabled = noDiff(); d.parentElement.style.opacity = noDiff() ? 0.4 : 1;
+  const e = colorExpr();
+  ["h9", "h10"].forEach(id => map.getLayer(id) && map.setPaintProperty(id, "fill-color", e));
+  document.getElementById("legend").innerHTML = legend();
+  const S = DATA.wards[state.ward].summary, a = S.now, b = S[state.sc], sc = DATA.scenarios.find(x => x.key === state.sc).label;
+  const row = (l, x, y) => `<tr><td>${l}</td><td>${x}</td><td>${y}</td></tr>`;
+  document.getElementById("summary").innerHTML = `<b>${state.ward}全体</b>（住居 ${DATA.wards[state.ward].n.toLocaleString()} 棟、住む人数の重み）<table>
+    <tr><th></th><th>現状</th><th>${sc}</th></tr>` +
+    row("「3」 木が3本見える", a["3"] + "%", b["3"] + "%") + row("「30」 樹冠率30%", a["30"] + "%", b["30"] + "%") +
+    row("「300」 公園300m", a["300"] + "%", b["300"] + "%") + row("<b>すべて達成</b>", `<b>${a.all}%</b>`, `<b>${b.all}%</b>`) +
+    row("満たす基準の数", a.k, b.k) + row("樹冠率250m", a.c + "%", b.c + "%") + `</table>`;
+  document.getElementById("story").innerHTML = STORY[state.ward];
+}
+function fly() { const b = DATA.wards[state.ward].bbox; map.fitBounds([[b[0], b[1]], [b[2], b[3]]], { padding:{ top:30, bottom:30, left: innerWidth > 600 ? 380 : 20, right:30 }, duration:800 }); }
+
+map.on("load", async () => {
+  DATA = await (await fetch("data.json")).json();
+  map.addSource("h9", { type:"geojson", data:DATA.res["9"] });
+  map.addSource("h10", { type:"geojson", data:DATA.res["10"] });
+  const paint = { "fill-color":"#ccc", "fill-opacity":0.8, "fill-outline-color":"rgba(60,60,60,0.25)" };
+  map.addLayer({ id:"h9", type:"fill", source:"h9", maxzoom:14, paint });
+  map.addLayer({ id:"h10", type:"fill", source:"h10", minzoom:14, paint });
+  ["h9", "h10"].forEach(id => {
+    map.on("click", id, e => {
+      const p = e.features[0].properties, k = state.sc, sc = DATA.scenarios.find(x => x.key === k).label;
+      const tl = c => TYPES.find(t => t.c === c).label;
+      new maplibregl.Popup().setLngLat(e.lngLat).setHTML(
+        `<b>${p.ward}</b>（住居 ${p.n} 棟${p.n === 1 ? "、1棟の判定" : ""}）<br>` +
+        `<table><tr><th></th><th>現状</th><th>${sc}</th></tr>` +
+        `<tr><td>「3」</td><td>${p.now_3}%</td><td>${p[k + "_3"]}%</td></tr>` +
+        `<tr><td>「30」</td><td>${p.now_30}%</td><td>${p[k + "_30"]}%</td></tr>` +
+        `<tr><td>「300」</td><td>${p.now_300}%</td><td>${p[k + "_300"]}%</td></tr>` +
+        `<tr><td>すべて達成</td><td>${p.now_all}%</td><td>${p[k + "_all"]}%</td></tr>` +
+        `<tr><td>基準の数</td><td>${p.now_k}</td><td>${p[k + "_k"]}</td></tr>` +
+        `<tr><td>樹冠率250m</td><td>${p.now_c}%</td><td>${p[k + "_c"]}%</td></tr></table>` +
+        `足りない基準（最も多い型）:<br>現状 ${tl(p.now_t)}（${p.now_tp}%）<br>${sc} ${tl(p[k + "_t"])}（${p[k + "_tp"]}%）`).addTo(map);
+    });
+    map.on("mouseenter", id, () => map.getCanvas().style.cursor = "pointer");
+    map.on("mouseleave", id, () => map.getCanvas().style.cursor = "");
+  });
+  document.getElementById("diff").onchange = e => { state.diff = e.target.checked; render(); };
+  render(); fly();
+});
+</script>
+</body>
+</html>
