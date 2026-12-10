@@ -1,0 +1,158 @@
+{
+ "tama": {
+  "base": {
+   "label": "現状",
+   "changed_ha": 0.0,
+   "eca_ha": 1785.1,
+   "d_eca_pct": 0.0,
+   "T_zone_ha": 552.4,
+   "dpc_group": 50.03,
+   "connector_ratio": 0.44,
+   "within_ratio": 0.06
+  },
+  "imp_park": {
+   "label": "改善1 公園・緑道に植樹",
+   "changed_ha": 403.9,
+   "eca_ha": 2629.4,
+   "d_eca_pct": 47.3,
+   "T_zone_ha": 956.3,
+   "dpc_group": 76.77,
+   "connector_ratio": 0.339,
+   "within_ratio": 0.125
+  },
+  "imp_edge": {
+   "label": "改善2 区域の縁に植樹",
+   "changed_ha": 245.8,
+   "eca_ha": 2456.9,
+   "d_eca_pct": 37.64,
+   "T_zone_ha": 798.2,
+   "dpc_group": 73.13,
+   "connector_ratio": 0.421,
+   "within_ratio": 0.086
+  },
+  "deg_lot": {
+   "label": "退廃1 宅地の樹冠が失われる",
+   "changed_ha": 115.2,
+   "eca_ha": 1665.9,
+   "d_eca_pct": -6.68,
+   "T_zone_ha": 437.2,
+   "dpc_group": 42.69,
+   "connector_ratio": 0.501,
+   "within_ratio": 0.04
+  },
+  "deg_out": {
+   "label": "退廃2 区域の外の縁が開発される",
+   "changed_ha": 308.5,
+   "eca_ha": 1289.8,
+   "d_eca_pct": -27.74,
+   "T_zone_ha": 552.4,
+   "dpc_group": 31.0,
+   "connector_ratio": 0.25,
+   "within_ratio": 0.126
+  }
+ },
+ "kohoku": {
+  "base": {
+   "label": "現状",
+   "changed_ha": 0.0,
+   "eca_ha": 323.3,
+   "d_eca_pct": 0.0,
+   "T_zone_ha": 200.6,
+   "dpc_group": 64.36,
+   "connector_ratio": 0.182,
+   "within_ratio": 0.242
+  },
+  "imp_park": {
+   "label": "改善1 公園・緑道に植樹",
+   "changed_ha": 75.3,
+   "eca_ha": 413.7,
+   "d_eca_pct": 27.98,
+   "T_zone_ha": 275.9,
+   "dpc_group": 78.17,
+   "connector_ratio": 0.144,
+   "within_ratio": 0.31
+  },
+  "imp_edge": {
+   "label": "改善2 区域の縁に植樹",
+   "changed_ha": 89.2,
+   "eca_ha": 443.5,
+   "d_eca_pct": 37.18,
+   "T_zone_ha": 289.8,
+   "dpc_group": 80.57,
+   "connector_ratio": 0.157,
+   "within_ratio": 0.295
+  },
+  "deg_lot": {
+   "label": "退廃1 宅地の樹冠が失われる",
+   "changed_ha": 49.7,
+   "eca_ha": 283.2,
+   "d_eca_pct": -12.41,
+   "T_zone_ha": 150.9,
+   "dpc_group": 53.68,
+   "connector_ratio": 0.213,
+   "within_ratio": 0.198
+  },
+  "deg_out": {
+   "label": "退廃2 区域の外の縁が開発される",
+   "changed_ha": 127.3,
+   "eca_ha": 238.9,
+   "d_eca_pct": -26.1,
+   "T_zone_ha": 200.6,
+   "dpc_group": 49.58,
+   "connector_ratio": 0.02,
+   "within_ratio": 0.549
+  }
+ },
+ "chiba": {
+  "base": {
+   "label": "現状",
+   "changed_ha": 0.0,
+   "eca_ha": 2383.0,
+   "d_eca_pct": 0.0,
+   "T_zone_ha": 177.0,
+   "dpc_group": 13.34,
+   "connector_ratio": 0.557,
+   "within_ratio": 0.008
+  },
+  "imp_park": {
+   "label": "改善1 公園・緑道に植樹",
+   "changed_ha": 134.8,
+   "eca_ha": 2490.8,
+   "d_eca_pct": 4.52,
+   "T_zone_ha": 311.9,
+   "dpc_group": 20.67,
+   "connector_ratio": 0.446,
+   "within_ratio": 0.02
+  },
+  "imp_edge": {
+   "label": "改善2 区域の縁に植樹",
+   "changed_ha": 206.8,
+   "eca_ha": 2759.5,
+   "d_eca_pct": 15.8,
+   "T_zone_ha": 383.8,
+   "dpc_group": 34.87,
+   "connector_ratio": 0.596,
+   "within_ratio": 0.017
+  },
+  "deg_lot": {
+   "label": "退廃1 宅地の樹冠が失われる",
+   "changed_ha": 65.8,
+   "eca_ha": 2284.5,
+   "d_eca_pct": -4.13,
+   "T_zone_ha": 111.2,
+   "dpc_group": 5.95,
+   "connector_ratio": 0.494,
+   "within_ratio": 0.006
+  },
+  "deg_out": {
+   "label": "退廃2 区域の外の縁が開発される",
+   "changed_ha": 496.0,
+   "eca_ha": 1816.9,
+   "d_eca_pct": -23.76,
+   "T_zone_ha": 177.0,
+   "dpc_group": 3.88,
+   "connector_ratio": 0.017,
+   "within_ratio": 0.024
+  }
+ }
+}

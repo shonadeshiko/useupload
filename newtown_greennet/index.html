@@ -19,6 +19,10 @@
   .tabs button[aria-pressed="true"] { background:var(--ink); color:#fff; border-color:transparent; }
   #story { background:#f7f8fa; border-radius:6px; padding:8px 10px; margin:0 0 8px; }
   #story b { display:block; margin-bottom:2px; }
+  #scenres table { width:100%; border-collapse:collapse; margin-top:5px; font-size:12px; }
+  #scenres td { padding:2px 4px; border-bottom:1px solid var(--line); }
+  #scenres td.v { text-align:right; font-variant-numeric:tabular-nums; }
+  .up { color:#1e7b34; font-weight:700; } .dn { color:#b03a2e; font-weight:700; }
   .grp { font-weight:600; margin:10px 0 3px; }
   .lyr { display:flex; align-items:center; gap:7px; margin:3px 0; cursor:pointer; }
   .sw { width:16px; height:12px; border:1px solid rgba(0,0,0,.25); flex:none; }
@@ -41,6 +45,17 @@
   <p class="sub">多摩・港北・千葉の3つのニュータウンで、区域の樹冠が周りの樹林とどうつながるか（シジュウカラ 400m の試算）</p>
   <div class="tabs" id="tabs"></div>
   <div id="story"></div>
+
+  <div class="grp">シナリオ（改善・退廃の試算）</div>
+  <select id="scen" style="width:100%">
+    <option value="base">現状</option>
+    <option value="imp_park">改善1 公園・緑道に植樹</option>
+    <option value="imp_edge">改善2 区域の縁に植樹</option>
+    <option value="deg_lot">退廃1 宅地の樹冠が失われる</option>
+    <option value="deg_out">退廃2 区域の外の縁が開発される</option>
+  </select>
+  <p class="hint" id="scendesc"></p>
+  <div id="scenres"></div>
 
   <div class="grp">区域</div>
   <label class="lyr"><input type="checkbox" data-l="zones" checked><span class="sw" style="background:transparent;border:2px solid #111"></span>ニュータウンの区域</label>
@@ -70,6 +85,8 @@
       <li>谷津の斜面林らしさは、傾斜 5°以上・台地面から 5m 以上低い・1976 年の田から 150m 以内、という試算用の仮の基準です。</li>
       <li>千葉の区域界が谷津を避けているのは、1986 年の区域の縮小（2,912ha → 1,933ha）の結果とみられ、計画の意図とは言えません。</li>
       <li>パッチの形は表示用に 5m で単純化しています。</li>
+      <li>シナリオは「その場所の緑を全部変えたら」という上限の試算です。低い緑（芝生・草地・農地など）をすべて樹冠にする、などの仮定で、実際の植樹や開発の計画ではありません。地図のパッチの色（dPC）は現状のままで、シナリオでは塗り替えていません。</li>
+      <li>シナリオごとに変える面積が違うので、比べるときは「1ha あたり」を見てください。</li>
     </ul>
   </details>
   <details>
@@ -114,11 +131,45 @@ const map = new maplibregl.Map({
 map.addControl(new maplibregl.NavigationControl(), "top-right");
 map.addControl(new maplibregl.ScaleControl({ unit:"metric" }), "bottom-right");
 
+const SDESC = {
+  base:"現状の樹冠のつながり（シジュウカラ 400m）。",
+  imp_park:"区域の中の公園・緑地・緑道の、低い緑（芝生・草地など）をすべて樹冠にした場合。緑色が植える場所。",
+  imp_edge:"区域の内側 0〜100m の帯の、低い緑をすべて樹冠にした場合。千葉で bridging を担う帯。緑色が植える場所。",
+  deg_lot:"区域の中の、公園・緑道・道路の外（宅地など）の樹冠が、建替えなどですべて低い緑に置き換わった場合。赤が失われる樹冠。",
+  deg_out:"区域の外側 0〜250m の帯の樹冠が、開発ですべて失われた場合。千葉では谷津の斜面林に当たる。赤が失われる樹冠。"
+};
+let cur = "chiba", SCN = null;
+const f1 = (v, d=1) => (+v).toFixed(d);
+function showScen() {
+  const k = document.getElementById("scen").value;
+  document.getElementById("scendesc").textContent = SDESC[k];
+  for (const c of ["tama","kohoku","chiba"]) if (map.getLayer("scen-"+c)) {
+    map.setFilter("scen-"+c, ["==", ["get","key"], k]);
+    map.setLayoutProperty("scen-"+c, "visibility", k === "base" ? "none" : "visible");
+  }
+  const el = document.getElementById("scenres");
+  if (!SCN) { el.innerHTML = ""; return; }
+  const b = SCN[cur].base, r = SCN[cur][k];
+  const dEca = r.eca_ha - b.eca_ha, perHa = r.changed_ha > 0 ? dEca / r.changed_ha : null;
+  const cls = v => v > 0 ? "up" : v < 0 ? "dn" : "";
+  el.innerHTML = `<table>
+    <tr><td>${NT[cur].name}</td><td class="v">現状</td><td class="v">シナリオ</td></tr>
+    <tr><td>変える面積</td><td class="v">–</td><td class="v">${f1(r.changed_ha)} ha</td></tr>
+    <tr><td>区域の樹冠</td><td class="v">${f1(b.T_zone_ha)} ha</td><td class="v">${f1(r.T_zone_ha)} ha</td></tr>
+    <tr><td>つながり（ECA）</td><td class="v">${f1(b.eca_ha,0)} ha</td><td class="v">${f1(r.eca_ha,0)} ha <span class="${cls(dEca)}">${dEca>=0?"+":""}${f1(r.d_eca_pct)}%</span></td></tr>
+    <tr><td>1ha あたりの ECA の変化</td><td class="v">–</td><td class="v ${perHa==null?"":cls(perHa)}">${perHa==null?"–":(perHa>=0?"+":"")+f1(perHa,2)+" ha"}</td></tr>
+    <tr><td>区域の dPC</td><td class="v">${f1(b.dpc_group)}%</td><td class="v">${f1(r.dpc_group)}%</td></tr>
+    <tr><td>うちつなぎ役の割合</td><td class="v">${f1(b.connector_ratio*100,0)}%</td><td class="v">${f1(r.connector_ratio*100,0)}%</td></tr>
+  </table>`;
+}
+document.getElementById("scen").onchange = showScen;
+fetch("data/scenarios.json").then(r => r.json()).then(j => { SCN = j; showScen(); });
+
 const pad = () => innerWidth > 600 ? { top:30, bottom:30, left:360, right:30 } : 20;
 const tabs = document.getElementById("tabs"), story = document.getElementById("story");
 function pick(code, fly=true) {
   for (const b of tabs.children) b.setAttribute("aria-pressed", b.dataset.c === code);
-  story.innerHTML = NT[code].story;
+  story.innerHTML = NT[code].story; cur = code; showScen();
   if (fly) map.fitBounds(NT[code].bbox, { padding:pad(), duration:1200 });
 }
 for (const [c, v] of Object.entries(NT)) {
@@ -142,8 +193,15 @@ map.on("load", () => {
     map.addLayer({ id:"patches-"+c, type:"fill", source:"p-"+c,
       paint:{ "fill-color":dpcColor, "fill-opacity":0.85, "fill-outline-color":["case",["get","in_zone"],"#000","rgba(0,0,0,0)"] } });
   }
+  for (const c of ["tama","kohoku","chiba"]) {
+    add("s-"+c, `scenario_${c}.geojson`);
+    map.addLayer({ id:"scen-"+c, type:"fill", source:"s-"+c, layout:{visibility:"none"}, filter:["==",["get","key"],"base"],
+      paint:{ "fill-color":["match",["get","kind"],"plant","#00c853","#ff1744"], "fill-opacity":0.85 } });
+  }
   map.addLayer({ id:"yatsu-fill", type:"fill", source:"yatsu", paint:{ "fill-color":"#c0392b", "fill-opacity":0.75 } });
   map.addLayer({ id:"zones-line", type:"line", source:"zones", paint:{ "line-color":"#111", "line-width":2.2 } });
+  map.moveLayer("scen-tama"); map.moveLayer("scen-kohoku"); map.moveLayer("scen-chiba"); map.moveLayer("zones-line");
+  showScen();
 
   for (const cb of document.querySelectorAll("input[data-l]")) {
     const set = () => GROUPS[cb.dataset.l].forEach(id => map.setLayoutProperty(id, "visibility", cb.checked ? "visible" : "none"));
