@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>食料の流通在庫は需要の何日分か（都道府県・市区町村）</title>
+<meta name="claude:search" content="営業倉庫の食料の在庫（倉庫統計季報）を、産業連関表の食料品の需要と並べ、米・麦・加工食品・冷凍食品ごとに需要の何日分かを都道府県・市区町村・半径30kmで示す試算の地図">
+<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&display=swap">
+<style>
+/* VOICE: 研究の試算を落ち着いて見せる、新聞のグラフィック面の地図（rice_hub_hazard と同じ作り）
+   COLOUR: 何日分は青の1色の濃淡（3日・7日の境を入れる）、受け取る割合は橙、4つの型は赤・薄赤・薄青・紺
+   TYPE: Noto Sans JP 4段（22/16/14/12px）
+   LAYOUT: 左に説明と凡例と表、右に地図。600px 未満は地図を上、説明を下に */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#16181b);--ink:light-dark(#16181b,#ecedee);--mut:light-dark(#5b5f66,#a3a7ad);--rule:light-dark(#e3e4e6,#2e3237);--sea:light-dark(#eef2f6,#0f1215);--land:light-dark(#fbfbfa,#24272b);--edge:light-dark(#8c8a83,#6a6e74);--card:light-dark(#f5f6f7,#1e2124);--acc:#184f95}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.6 "Noto Sans JP","Yu Gothic","Hiragino Sans",sans-serif;overflow:hidden}
+.app{display:grid;grid-template-columns:minmax(300px,420px) minmax(0,1fr);height:100%}
+aside{overflow-y:auto;padding:22px 22px 28px;border-right:1px solid var(--rule)}
+h1{font-size:22px;line-height:1.3;margin:0 0 6px;font-weight:700;text-wrap:balance}
+.lead{color:var(--mut);font-size:14px;margin:0 0 16px}
+.lab{font-size:12px;color:var(--mut);margin:0 0 4px}
+.seg{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;background:var(--card);border-radius:10px;padding:4px;margin-bottom:12px}
+.seg.s2{grid-template-columns:1fr 1fr}
+.seg button{font:inherit;font-size:14px;min-height:44px;border:0;border-radius:7px;background:transparent;color:var(--ink);cursor:pointer;line-height:1.25;padding:4px 6px}
+.seg button[aria-pressed=true]{background:var(--bg);box-shadow:0 1px 3px rgba(0,0,0,.18);font-weight:700}
+.seg button:disabled{opacity:.4;cursor:default}
+.seg button:focus-visible,select:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+h2{font-size:16px;margin:18px 0 8px}
+.lg{list-style:none;margin:0 0 6px;padding:0}
+.lg li{display:grid;grid-template-columns:18px minmax(0,1fr);gap:10px;align-items:center;padding:4px 0;border-bottom:1px solid var(--rule);font-size:14px}
+.lg li:last-child{border-bottom:0}
+.sw{width:18px;height:18px;border-radius:3px;border:1px solid rgba(0,0,0,.08)}
+.note{font-size:13px;color:var(--mut);margin:8px 0 0}
+.box{background:var(--card);border-radius:10px;padding:12px 14px;margin-top:18px;font-size:13px;color:var(--mut)}
+.box p{margin:0 0 6px}.box p:last-child{margin:0}
+.box strong{color:var(--ink)}
+select{font:inherit;font-size:14px;width:100%;min-height:44px;border:1px solid var(--rule);border-radius:8px;background:var(--bg);color:var(--ink);padding:6px 10px;margin:0 0 12px}
+table{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}
+th,td{padding:5px 4px;border-bottom:1px solid var(--rule);text-align:right;white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+thead th{color:var(--mut);font-weight:500;font-size:12px}
+td .bar{display:inline-block;height:8px;border-radius:2px;background:#6baed6;vertical-align:middle;margin-left:4px}
+#map{position:relative;background:var(--sea)}
+#load{position:absolute;left:12px;top:12px;max-width:calc(100% - 70px);background:var(--bg);border:1px solid var(--rule);border-radius:10px;padding:12px 16px;font-size:14px;z-index:3}
+.maplibregl-popup-content{background:var(--bg);color:var(--ink);font:13px/1.5 "Noto Sans JP",sans-serif;border-radius:8px;padding:10px 12px;box-shadow:0 2px 10px rgba(0,0,0,.25)}
+.maplibregl-popup-tip{border-top-color:var(--bg)!important;border-bottom-color:var(--bg)!important}
+.pp dt{color:var(--mut);font-size:12px}.pp dd{margin:0 0 4px;font-weight:500}
+.pp table{font-size:12px}
+.maplibregl-ctrl-attrib{font-size:11px}
+@media(max-width:600px){
+ body{overflow:auto}
+ .app{grid-template-columns:1fr;grid-template-rows:62vh auto;height:auto}
+ #map{order:-1;height:62vh}
+ aside{border-right:0;border-top:1px solid var(--rule);padding:18px 16px 28px}
+}
+</style>
+</head>
+<body>
+<div class="app">
+<aside>
+ <h1>食料の流通在庫は、需要の何日分か</h1>
+ <p class="lead">営業倉庫にある食料の在庫が、その地域の需要の何日分にあたるかを、品目ごとに示した試算です。需要の割合は47都道府県の産業連関表から取り、金額はトンに直さず割合だけを使っています。</p>
+ <p class="lab">見るもの</p>
+ <div class="seg" role="group" aria-label="見るもの">
+  <button data-k="days" aria-pressed="true">需要の<br>何日分</button>
+  <button data-k="in" aria-pressed="false">県外から<br>受け取る割合</button>
+  <button data-k="q" aria-pressed="false">2つを<br>重ねた型</button>
+ </div>
+ <div id="daysctl">
+  <p class="lab">単位</p>
+  <div class="seg" role="group" aria-label="単位">
+   <button data-u="pref" aria-pressed="true">都道府県</button>
+   <button data-u="muni" aria-pressed="false">市区町村</button>
+   <button data-u="near" aria-pressed="false">近くの倉庫<br>（半径）</button>
+  </div>
+  <select id="rad" aria-label="半径" hidden>
+   <option value="1">半径15km以内の倉庫</option>
+   <option value="2" selected>半径30km以内の倉庫</option>
+   <option value="3">半径50km以内の倉庫</option>
+  </select>
+  <p class="lab">品目</p>
+  <select id="item" aria-label="品目">
+   <option value="4" selected>すぐ食べられる（加工食品＋冷凍食品）</option>
+   <option value="0">米</option>
+   <option value="1">麦（サイロを含む、推定）</option>
+   <option value="2">加工食品（常温）</option>
+   <option value="3">冷凍食品</option>
+   <option value="5">食料の合計</option>
+  </select>
+  <div class="seg s2" id="flr" role="group" aria-label="平均か底か">
+   <button data-f="0" aria-pressed="true">平均の在庫</button>
+   <button data-f="1" aria-pressed="false">年で一番少ない月</button>
+  </div>
+ </div>
+ <section>
+  <h2 id="lgt">凡例</h2>
+  <ul class="lg" id="lg"></ul>
+  <p class="note" id="lgn"></p>
+ </section>
+ <section id="regsec">
+  <h2>10の地方（<span id="regit"></span>）</h2>
+  <table>
+   <thead><tr><th>地方</th><th>何日分</th><th>底</th><th>地方の外から</th></tr></thead>
+   <tbody id="tb"></tbody>
+  </table>
+  <p class="note">何日分・底は地方の倉庫の在庫 ÷ 地方の需要。地方の外からは、貨物で届く食料のうち地方の外から来る割合（貨物地域流動調査、FY2020〜2024）。</p>
+  <p class="note" id="chk"></p>
+ </section>
+ <div class="box">
+  <p><strong>未査読の試算です。</strong>在庫は国土交通省「倉庫統計季報」の営業倉庫（FY2015〜2024の中央値）。自家倉庫・店の在庫・家庭の備えは入っていません。</p>
+  <p>何日分 = 在庫 ÷（全国の品目の1日の出庫 × 地域の食料品の需要の割合）。営業倉庫を通る食料を、需要の割合どおりに使うとしたら何日もつか、という意味で、食料全体の消費の何日分ではありません。</p>
+  <p>麦は在庫の9割がサイロにあり、県のサイロの麦の割合は港湾統計年報（2022〜2024年、麦・とうもろこし・豆類・その他雑穀の輸入＋移入の比）で置いた推定です。</p>
+  <p>市区町村は、倉庫統計が県までしか無いため、県の在庫を経済センサス2021の普通倉庫業（471）・冷蔵倉庫業（472）の従業者数で配った推定です。「近くの倉庫」は、市区町村の代表点から半径の中にある在庫 ÷ 需要（県をまたぐ）。半径は仮置きです。</p>
+  <p>県外から受け取る割合は産業連関表（令和2年。奈良・徳島・高知は平成27年）の食料品の移入 ÷ 域内需要。</p>
+ </div>
+</aside>
+<div id="map"><div id="load" role="status">地図のデータを読み込み中…</div></div>
+</div>
+<script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+<script>
+{
+const $ = id => document.getElementById(id);
+const load = $('load');
+const ITEMS = ['米', '麦', '加工食品', '冷凍食品', 'すぐ食べられる', '食料の合計'];
+const DB = [3, 7, 14, 30, 60, 120, 240];
+const DC = ['#f1f6fb', '#d7e6f4', '#b3d0ea', '#85b5dc', '#5797cb', '#2f78b7', '#175a9a', '#0b3b6f'];
+const DL = ['3日未満', '3〜7日', '7〜14日', '14〜30日', '30〜60日', '60〜120日', '120〜240日', '240日以上'];
+const IB = [45, 55, 65, 72, 78], IC = ['#fde4c8', '#fbc48f', '#f79a4f', '#e8701f', '#c24f0a', '#8c3305'];
+const IL = ['45%未満', '45〜55%', '55〜65%', '65〜72%', '72〜78%', '78%以上'];
+const QK = ['薄い・県外頼み', '薄い・県内で回す', '厚い・県外頼み', '厚い・県内で回す'];
+const QC = ['#c0392b', '#eba79f', '#8fb4d6', '#1f4e79'];
+const NONE = '#c9c7c0';
+const probe = document.createElement('span'); probe.style.display = 'none'; document.body.append(probe);
+const css = v => { probe.style.color = 'var(' + v + ')'; return getComputedStyle(probe).color; };
+const fmt = (n, k = 0) => n == null ? '—' : n.toLocaleString('ja-JP', { maximumFractionDigits: k, minimumFractionDigits: k });
+
+async function getJSON(url, label) {
+  const r = await fetch(url);
+  if (!r.ok) throw new Error(url + ' ' + r.status);
+  const rd = r.body.getReader(); const parts = []; let n = 0;
+  for (;;) {
+    const { done, value } = await rd.read(); if (done) break;
+    parts.push(value); n += value.length;
+    load.textContent = label + ' ' + (n / 1e6).toFixed(1) + ' MB 受信';
+  }
+  const buf = new Uint8Array(n); let o = 0; for (const p of parts) { buf.set(p, o); o += p.length; }
+  return JSON.parse(new TextDecoder().decode(buf));
+}
+
+let PREF = null, MUNI = null, REG = null;
+let kind = 'days', unit = 'pref', item = 4, flr = 0, rad = 2;
+const map = new maplibregl.Map({
+  container: 'map',
+  style: { version: 8, sources: {}, layers: [{ id: 'bg', type: 'background', paint: { 'background-color': css('--sea') } }] },
+  bounds: [[128.5, 30.8], [145.8, 45.6]], fitBoundsOptions: { padding: 20 },
+  attributionControl: false, dragRotate: false, pitchWithRotate: false, maxZoom: 12
+});
+map.touchZoomRotate.disableRotation();
+map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
+map.addControl(new maplibregl.ScaleControl({ unit: 'metric' }), 'bottom-right');
+map.addControl(new maplibregl.AttributionControl({ compact: true, customAttribution: '試算: 食料の流通在庫は需要の何日分か（研究途中）。境界: 国土数値情報 N03（2025）' }), 'bottom-left');
+
+const dayCol = v => { if (v == null) return NONE; let i = 0; while (i < DB.length && v >= DB[i]) i++; return DC[i]; };
+const inCol = v => { if (v == null) return NONE; let i = 0; while (i < IB.length && v >= IB[i]) i++; return IC[i]; };
+// 選んだもので塗る色を各地物の col に入れてから setData する（配列の属性を式で読まない）
+function recolor() {
+  if (!PREF || !MUNI) return;
+  for (const f of PREF.features) {
+    const p = f.properties;
+    p.col = kind === 'in' ? inCol(p.in) : kind === 'q' ? QC[QK.indexOf(p.q)] : dayCol(p['v' + item][flr]);
+  }
+  for (const f of MUNI.features) {
+    const v = f.properties['v' + item];
+    const x = unit === 'muni' ? v[0] : v[rad];
+    f.properties.col = unit === 'muni' && !(v[4] > 0) ? NONE : dayCol(x);
+  }
+  map.getSource('pref').setData(PREF);
+  map.getSource('muni').setData(MUNI);
+  const showMuni = kind === 'days' && unit !== 'pref';
+  map.setLayoutProperty('muni', 'visibility', showMuni ? 'visible' : 'none');
+  map.setLayoutProperty('muniline', 'visibility', showMuni ? 'visible' : 'none');
+  map.setPaintProperty('preffill', 'fill-opacity', showMuni ? 0 : 0.95);
+  legend(); table();
+}
+function legend() {
+  const li = (c, l) => '<li><span class="sw" style="background:' + c + '"></span><span>' + l + '</span></li>';
+  if (kind === 'in') {
+    $('lgt').textContent = '食料品を県外から受け取る割合（産業連関表）';
+    $('lg').innerHTML = IC.map((c, i) => li(c, IL[i])).join('');
+    $('lgn').textContent = '移入 ÷ 域内需要合計（金額の比、外国からの輸入は含まない）。47都道府県の中央値は65%。';
+  } else if (kind === 'q') {
+    $('lgt').textContent = '在庫の厚さ × 県外から受け取る割合';
+    $('lg').innerHTML = QC.map((c, i) => li(c, QK[i])).join('');
+    $('lgn').textContent = '食料の合計の何日分（中央値36日）と受け取る割合（中央値65%）で4つに分けたもの。「薄い・県外頼み」は14県。';
+  } else {
+    const what = unit === 'pref' ? '県の需要' : unit === 'muni' ? '市区町村の需要（市区町村の中の倉庫）' : '近くの需要（半径' + [0, 15, 30, 50][rad] + 'km以内の倉庫）';
+    $('lgt').textContent = ITEMS[item] + 'の在庫が、' + what + 'の何日分か';
+    $('lg').innerHTML = DC.map((c, i) => li(c, DL[i])).join('') + (unit === 'muni' ? li(NONE, '倉庫の在庫を配っていない（倉庫業の従業者0）') : '');
+    $('lgn').textContent = unit === 'pref'
+      ? (flr ? '年度で一番少ない月の在庫で計算（FY2015〜2024の中央値）。' : '年度の平均の在庫で計算（FY2015〜2024の中央値）。')
+      : '市区町村の値は県の在庫を倉庫業の従業者数で配った推定。平均の在庫で計算。';
+  }
+}
+function table() {
+  if (!REG) return;
+  const k = 'v' + item;
+  $('regit').textContent = ITEMS[item];
+  const mx = Math.max(...REG.regions.map(r => r[k][0] || 0));
+  $('tb').innerHTML = REG.regions.map(r => '<tr><td>' + r.n + '</td><td>' + fmt(r[k][0]) + '日<span class="bar" style="width:' +
+    Math.round(40 * Math.sqrt((r[k][0] || 0) / mx)) + 'px;background:' + dayCol(r[k][0]) + '"></span></td><td>' + fmt(r[k][1]) + '日</td><td>' +
+    (r.out == null ? '—' : fmt(r.out) + '%') + '</td></tr>').join('');
+  const c = REG.check.filter(x => x.item === ITEMS[item]);
+  $('chk').textContent = c.length ? '県の単位で底の月が ' + c.map(x => x.th + '日分未満: ' + x.n + '県（人口の' + fmt(x.pop) + '%）').join('、') +
+    '。' + (c[0].prefs ? '3日分未満は ' + c[0].prefs + '。' : '') : '';
+}
+function setBtn(attr, v) { document.querySelectorAll('[data-' + attr + ']').forEach(b => b.setAttribute('aria-pressed', b.dataset[attr] === String(v))); }
+document.querySelectorAll('[data-k]').forEach(b => b.addEventListener('click', () => { kind = b.dataset.k; setBtn('k', kind); $('daysctl').hidden = kind !== 'days'; recolor(); }));
+document.querySelectorAll('[data-u]').forEach(b => b.addEventListener('click', () => {
+  unit = b.dataset.u; setBtn('u', unit); $('rad').hidden = unit !== 'near'; $('flr').hidden = unit !== 'pref'; recolor(); }));
+document.querySelectorAll('[data-f]').forEach(b => b.addEventListener('click', () => { flr = +b.dataset.f; setBtn('f', flr); recolor(); }));
+$('item').addEventListener('change', e => { item = +e.target.value; recolor(); });
+$('rad').addEventListener('change', e => { rad = +e.target.value; recolor(); });
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
+  map.setPaintProperty('bg', 'background-color', css('--sea')); map.setPaintProperty('land', 'fill-color', css('--land'));
+  map.setPaintProperty('edge', 'line-color', css('--edge'));
+});
+
+map.on('load', async () => {
+  try {
+    PREF = await getJSON('pref.json', '都道府県');
+    PREF.features.forEach((f, i) => { f.id = i; f.properties.i = i; });
+    map.addSource('pref', { type: 'geojson', data: PREF });
+    map.addLayer({ id: 'land', type: 'fill', source: 'pref', paint: { 'fill-color': css('--land') } });
+    map.addLayer({ id: 'preffill', type: 'fill', source: 'pref', paint: { 'fill-color': ['get', 'col'], 'fill-opacity': 0.95 } });
+    REG = await getJSON('region.json', '地方');
+    MUNI = await getJSON('muni.json', '市区町村');
+    MUNI.features.forEach((f, i) => { f.properties.i = i; });
+    map.addSource('muni', { type: 'geojson', data: MUNI });
+    map.addLayer({ id: 'muni', type: 'fill', source: 'muni', layout: { visibility: 'none' }, paint: { 'fill-color': ['get', 'col'], 'fill-opacity': 0.95 } });
+    map.addLayer({ id: 'muniline', type: 'line', source: 'muni', layout: { visibility: 'none' }, paint: { 'line-color': '#ffffff', 'line-width': 0.3, 'line-opacity': 0.6 } });
+    map.addLayer({ id: 'edge', type: 'line', source: 'pref', paint: { 'line-color': css('--edge'), 'line-width': 0.8 } });
+    recolor();
+    load.remove();
+  } catch (e) {
+    load.textContent = 'データを読み込めませんでした（' + e.message + '）';
+  }
+});
+
+const pop = (e, el) => new maplibregl.Popup({ maxWidth: '380px' }).setLngLat(e.lngLat).setDOMContent(el).addTo(map);
+const mk = () => { const dl = document.createElement('dl'); dl.className = 'pp'; dl.style.margin = '0';
+  dl.add = (k, v) => { const t = document.createElement('dt'); t.textContent = k; const d = document.createElement('dd'); d.textContent = v; dl.append(t, d); };
+  dl.tab = (head, rows) => { const t = document.createElement('table'); t.innerHTML = '<thead><tr>' + head.map(h => '<th>' + h + '</th>').join('') + '</tr></thead><tbody>' +
+    rows.map(r => '<tr>' + r.map(c => '<td>' + c + '</td>').join('') + '</tr>').join('') + '</tbody>'; dl.append(t); };
+  return dl; };
+map.on('click', e => {
+  const showMuni = kind === 'days' && unit !== 'pref';
+  if (showMuni) {
+    const h = map.queryRenderedFeatures(e.point, { layers: ['muni'] });
+    if (!h.length) return;
+    const p = MUNI.features[h[0].properties.i].properties, dl = mk();
+    dl.add('市区町村', p.n + '（' + p.r + '）');
+    dl.add('人口（2024年）', fmt(p.p) + ' 人');
+    dl.add('倉庫業の従業者（2021年）', '普通倉庫 ' + fmt(p.e471) + ' 人・冷蔵倉庫 ' + fmt(p.e472) + ' 人（精穀・製粉 ' + fmt(p.e096) + ' 人）');
+    dl.tab(['品目', '市区町村', '15km', '30km', '50km', '在庫t'], ITEMS.map((n, i) => {
+      const v = p['v' + i]; return [n, fmt(v[0]), fmt(v[1]), fmt(v[2]), fmt(v[3]), fmt(v[4])];
+    }));
+    pop(e, dl);
+    return;
+  }
+  const h = map.queryRenderedFeatures(e.point, { layers: ['preffill'] });
+  if (!h.length) return;
+  const p = PREF.features[h[0].properties.i].properties, dl = mk();
+  dl.add('都道府県', p.n + '（' + p.r + '）');
+  dl.add('倉庫の食料（平均）', fmt(p.kg) + ' kg/人');
+  dl.add('県外から受け取る割合', '産業連関表 ' + fmt(p.in) + '%（' + p.yr + '年表）・貨物 ' + fmt(p.inf) + '%');
+  dl.add('型', p.q);
+  if (p.top3) dl.add('食料の主な受け取り元（貨物）', p.top3);
+  dl.add('サイロに占める麦の割合（推定）', fmt(p.ws) + '%（' + p.wsrc + '）');
+  dl.tab(['品目', '何日分', '底'], ITEMS.map((n, i) => [n, fmt(p['v' + i][0]) + '日', fmt(p['v' + i][1]) + '日']));
+  pop(e, dl);
+});
+for (const l of ['preffill', 'muni']) {
+  map.on('mouseenter', l, () => map.getCanvas().style.cursor = 'pointer');
+  map.on('mouseleave', l, () => map.getCanvas().style.cursor = '');
+}
+}
+</script>
+</body>
+</html>
