@@ -72,10 +72,11 @@ td .bar{display:inline-block;height:8px;border-radius:2px;background:#6baed6;ver
  </div>
  <div id="daysctl">
   <p class="lab">単位</p>
-  <div class="seg" role="group" aria-label="単位">
+  <div class="seg s2" role="group" aria-label="単位">
    <button data-u="pref" aria-pressed="true">都道府県</button>
    <button data-u="muni" aria-pressed="false">市区町村</button>
-   <button data-u="near" aria-pressed="false">近くの倉庫<br>（半径）</button>
+   <button data-u="near" aria-pressed="false">近くの倉庫（半径）</button>
+   <button data-u="r3" aria-pressed="false">3日分がそろう距離</button>
   </div>
   <select id="rad" aria-label="半径" hidden>
    <option value="1">半径15km以内の倉庫</option>
@@ -114,7 +115,8 @@ td .bar{display:inline-block;height:8px;border-radius:2px;background:#6baed6;ver
   <p><strong>未査読の試算です。</strong>在庫は国土交通省「倉庫統計季報」の営業倉庫（FY2015〜2024の中央値）。自家倉庫・店の在庫・家庭の備えは入っていません。</p>
   <p>何日分 = 在庫 ÷（全国の品目の1日の出庫 × 地域の食料品の需要の割合）。営業倉庫を通る食料を、需要の割合どおりに使うとしたら何日もつか、という意味で、食料全体の消費の何日分ではありません。</p>
   <p>麦は在庫の9割がサイロにあり、県のサイロの麦の割合は港湾統計年報（2022〜2024年、麦・とうもろこし・豆類・その他雑穀の輸入＋移入の比）で置いた推定です。</p>
-  <p>市区町村は、倉庫統計が県までしか無いため、県の在庫を経済センサス2021の普通倉庫業（471）・冷蔵倉庫業（472）の従業者数で配った推定です。「近くの倉庫」は、市区町村の代表点から半径の中にある在庫 ÷ 需要（県をまたぐ）。半径は仮置きです。</p>
+  <p>市区町村は、倉庫統計が県までしか無いため、県の在庫を経済センサス2021の普通倉庫業（471）・冷蔵倉庫業（472）の従業者数で配った推定です。「近くの倉庫」は、市区町村の代表点から半径の中にある在庫 ÷ 需要（県をまたぐ）。半径は仮置きです。「3日分がそろう距離」は論文Bの受け渡しの半径と同じ定義です。県の在庫は千t単位で丸められていて、500t未満は0になります（大分・山梨など）。</p>
+  <p>配り方の確かめ: 倉庫の建物（Overture/OSM の倉庫のタグ）の面積で配り直すと、全国で50km超の人口は2.7%→2.9%とほぼ同じですが、市区町村ごとの値は大きく変わります（順位相関0.4）。市区町村の値は目安として見てください。</p>
   <p>境界は e-Stat の国勢調査2020 小地域境界（町丁・字）を市区町村で合わせ、隣どうしの境界をそろえて簡略化したもの（浜松市は2024年の新しい区に振り分け）。</p>
   <p>県外から受け取る割合は産業連関表（令和2年。奈良・徳島・高知は平成27年）の食料品の移入 ÷ 域内需要。</p>
  </div>
@@ -135,6 +137,9 @@ const IL = ['45%未満', '45〜55%', '55〜65%', '65〜72%', '72〜78%', '78%以
 const QK = ['薄い・県外頼み', '薄い・県内で回す', '厚い・県外頼み', '厚い・県内で回す'];
 const QC = ['#c0392b', '#eba79f', '#8fb4d6', '#1f4e79'];
 const NONE = '#c9c7c0';
+const RB = [0, 10, 20, 50, 100], RC = ['#1f6f4a', '#7fbf7b', '#f2e394', '#f4a259', '#d1495b', '#7a1f2b'];
+const RL = ['市区町村の中でそろう', '10km以内', '10〜20km', '20〜50km', '50〜100km', '100km超'];
+const rCol = v => { if (v == null) return NONE; if (v <= 0) return RC[0]; let i = 1; while (i < RB.length && v > RB[i]) i++; return RC[i]; };
 const probe = document.createElement('span'); probe.style.display = 'none'; document.body.append(probe);
 const css = v => { probe.style.color = 'var(' + v + ')'; return getComputedStyle(probe).color; };
 const fmt = (n, k = 0) => n == null ? '—' : n.toLocaleString('ja-JP', { maximumFractionDigits: k, minimumFractionDigits: k });
@@ -177,7 +182,7 @@ function recolor() {
   for (const f of MUNI.features) {
     const v = f.properties['v' + item];
     const x = unit === 'muni' ? v[0] : v[rad];
-    f.properties.col = unit === 'muni' && !(v[4] > 0) ? NONE : dayCol(x);
+    f.properties.col = unit === 'r3' ? rCol(v[5]) : unit === 'muni' && !(v[4] > 0) ? NONE : dayCol(x);
   }
   map.getSource('pref').setData(PREF);
   map.getSource('muni').setData(MUNI);
@@ -197,6 +202,10 @@ function legend() {
     $('lgt').textContent = '在庫の厚さ × 県外から受け取る割合';
     $('lg').innerHTML = QC.map((c, i) => li(c, QK[i])).join('');
     $('lgn').textContent = '食料の合計の何日分（中央値36日）と受け取る割合（中央値65%）で4つに分けたもの。「薄い・県外頼み」は14県。';
+  } else if (unit === 'r3') {
+    $('lgt').textContent = ITEMS[item] + 'が3日分そろう距離（倉庫の在庫）';
+    $('lg').innerHTML = RC.map((c, i) => li(c, RL[i])).join('');
+    $('lgn').textContent = '論文Bと同じ定義: 市区町村の代表点を中心に円を広げ、円の中の倉庫の在庫が円の中の需要の3日分以上になる最小の半径（直線距離、円の中で分け合う）。在庫は倉庫業の従業者数で配った推定。';
   } else {
     const what = unit === 'pref' ? '県の需要' : unit === 'muni' ? '市区町村の需要（市区町村の中の倉庫）' : '近くの需要（半径' + [0, 15, 30, 50][rad] + 'km以内の倉庫）';
     $('lgt').textContent = ITEMS[item] + 'の在庫が、' + what + 'の何日分か';
@@ -266,8 +275,8 @@ map.on('click', e => {
     dl.add('市区町村', p.n + '（' + p.r + '）');
     dl.add('人口（2024年）', fmt(p.p) + ' 人');
     dl.add('倉庫業の従業者（2021年）', '普通倉庫 ' + fmt(p.e471) + ' 人・冷蔵倉庫 ' + fmt(p.e472) + ' 人（精穀・製粉 ' + fmt(p.e096) + ' 人）');
-    dl.tab(['品目', '市区町村', '15km', '30km', '50km', '在庫t'], ITEMS.map((n, i) => {
-      const v = p['v' + i]; return [n, fmt(v[0]), fmt(v[1]), fmt(v[2]), fmt(v[3]), fmt(v[4])];
+    dl.tab(['品目', '市区町村', '15km', '30km', '50km', '在庫t', '3日分km'], ITEMS.map((n, i) => {
+      const v = p['v' + i]; return [n, fmt(v[0]), fmt(v[1]), fmt(v[2]), fmt(v[3]), fmt(v[4]), v[5] >= 9999 ? '—' : fmt(v[5])];
     }));
     pop(e, dl);
     return;
