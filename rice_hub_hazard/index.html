@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>米の流通在庫の置き場所と災害ハザード</title>
 <meta name="claude:search" content="全国14の大都市圏・都市圏で、卸の米の在庫を500mメッシュに置き、地震・津波・洪水のハザードとの重なりと、被災したときに市区町村が3日分の米に足りるかを示す地図。研究の試算を示すWeb GIS。">
-<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
+<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" integrity="sha384-MinO0mNliZ3vwppuPOUnGa+iq619pfMhLVUXfC4LHwSCvF9H+6P/KO4Q7qBOYV5V" crossorigin="anonymous">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&display=swap">
 <style>
@@ -122,7 +122,7 @@ thead th{color:var(--mut);font-weight:500;font-size:12px}
 </aside>
 <div id="map"><div id="load" role="status">地図のデータを読み込み中…</div></div>
 </div>
-<script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+<script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js" integrity="sha384-SYKAG6cglRMN0RVvhNeBY0r3FYKNOJtznwA0v7B5Vp9tr31xAHsZC0DqkQ/pZDmj" crossorigin="anonymous"></script>
 <script>
 {
 const $ = id => document.getElementById(id);
