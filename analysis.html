@@ -6,14 +6,14 @@
         <title>孤立可能性地域とそれに伴う飛行着陸想定場所</title>
 
         <!--Uber Font-->
-        <link rel="stylesheet" href="https://d1a3f4spazzrp4.cloudfront.net/kepler.gl/uber-fonts/4.0.0/superfine.css">
+        <link rel="stylesheet" href="https://d1a3f4spazzrp4.cloudfront.net/kepler.gl/uber-fonts/4.0.0/superfine.css" integrity="sha384-Wc3/wGsQC0q54FUrFZ1LQyNUHF5YCUrsf8cHgGQ3lHgo89mwBvMeco6FTla9qE1a" crossorigin="anonymous">
 
         <!--Kepler css-->
-        <link href="https://unpkg.com/kepler.gl@3.3.0-alpha.6/umd/keplergl.min.css" rel="stylesheet">
+        <link href="https://unpkg.com/kepler.gl@3.3.0-alpha.6/umd/keplergl.min.css" rel="stylesheet" integrity="sha384-iMvSCe9Aa/XGKyganx9Irme2QXJiEymj98MFnWBHmDJjggo79b5kBuBlhlIJxj14" crossorigin="anonymous">
 
         <!--MapBox css-->
-        <link href="https://api.tiles.mapbox.com/mapbox-gl-js/v1.1.1/mapbox-gl.css" rel="stylesheet">
-        <link href="https://unpkg.com/maplibre-gl@^3/dist/maplibre-gl.css" rel="stylesheet">
+        <link href="https://api.tiles.mapbox.com/mapbox-gl-js/v1.1.1/mapbox-gl.css" rel="stylesheet" integrity="sha384-uzVtqbBtD0LlKxAac9xVG/dhmKHEi0yxRV2abA11+gNDMz6u8UnlJ9hvx4mugpf/" crossorigin="anonymous">
+        <link href="https://unpkg.com/maplibre-gl@3.6.2/dist/maplibre-gl.css" rel="stylesheet" integrity="sha384-p5cy4wHtKSqjnLUNjQ+8ffCwUp0vlLS+6lg1lc3qqXax2E1EmVCMCAimU+R0MOZH" crossorigin="anonymous">
 
         <!-— facebook open graph tags -->
         <meta property="og:url" content="http://kepler.gl/" />
@@ -33,30 +33,6 @@
         <meta name="twitter:description" content="Kepler.gl is a powerful web-based geospatial data analysis tool. Built on a high performance rendering engine and designed for large-scale data sets.">
         <meta name="twitter:image" content="https://d1a3f4spazzrp4.cloudfront.net/kepler.gl/kepler.gl-meta-tag.png" />
 
-        <!--
-          Load React/Redux and the other UMD peer dependencies as ES modules.
-          React >= 19 no longer ships UMD builds, so we pull everything from an
-          ESM CDN (esm.sh) and re-expose them on window as the globals that the
-          kepler.gl UMD bundle (and the inline scripts below) expect.
-
-          IMPORTANT: this file must keep working as a standalone file, i.e. opened
-          directly from disk via the file:// protocol. Native ES module scripts
-          are always fetched with CORS semantics and a file:// document has an
-          opaque (null) origin, so the browser refuses to load native modules or
-          import maps locally. To keep the standalone-file behaviour we run
-          es-module-shims in "shim mode" (importmap-shim / module-shim tags): it
-          is a classic script (loads fine from file://) that resolves the import
-          map and executes the modules as blob: URLs, sidestepping that
-          restriction. The import map pins a single React instance and uses
-          external= so react-redux / styled-components reuse it (otherwise React
-          hooks break).
-        -->
-        <script>
-          // Trigger es-module-shims "shim mode" so it always parses the
-          // importmap-shim / module-shim tags below instead of deferring to the
-          // native loader (which fails under file://).
-          window.esmsInitOptions = {shimMode: true};
-        </script>
         <script>
           // Replace the loading overlay with an error message.
           // Safe to call at any time — once React has mounted and removed
@@ -80,77 +56,36 @@
             window._keplerShowLoadError('Failed to load the map. Check your internet connection and reload the page.');
           });
         </script>
-        <script src="https://unpkg.com/es-module-shims@2.8.1/dist/es-module-shims.js" crossorigin="anonymous"></script>
-        
-        <script type="importmap-shim">
-          {
-            "imports": {
-              "react": "https://esm.sh/react@19.1.0",
-              "react/jsx-runtime": "https://esm.sh/react@19.1.0/jsx-runtime",
-              "react-dom": "https://esm.sh/react-dom@19.1.0?external=react",
-              "react-dom/client": "https://esm.sh/react-dom@19.1.0/client?external=react",
-              "redux": "https://esm.sh/redux@5.0.1",
-              "react-redux": "https://esm.sh/react-redux@9.3.0?external=react,react-dom,redux",
-              "styled-components": "https://esm.sh/styled-components@6.1.19?external=react,react-dom"
-            }
-          }
-        </script>
-
         <!--
-          Expose the ES modules as globals for the UMD kepler.gl bundle, then load
-          the kepler.gl UMD script and the app bootstrap script only after those
-          globals are available. The kepler.gl UMD bundle is a classic script
-          (which loads fine from file://), so it is injected dynamically here once
-          the globals are in place to guarantee the correct ordering.
+          React 19 / Redux / react-redux / styled-components are served from this
+          repository (lib/kepler-react19-deps.min.js, built from the same versions
+          the original esm.sh import map used) instead of esm.sh, so their content
+          cannot change without a commit here. The kepler.gl UMD bundle is loaded
+          from unpkg with a Subresource Integrity hash (integrity attribute): the
+          browser refuses to run it if the file on the CDN is ever altered.
         -->
-        <script type="module-shim">
-          import * as React from 'react';
-          import * as ReactDOM from 'react-dom';
-          import * as ReactDOMClient from 'react-dom/client';
-          import * as Redux from 'redux';
-          import * as ReactRedux from 'react-redux';
-          import * as StyledComponents from 'styled-components';
-
-          // esm.sh namespaces expose the module's default export under .default.
-          // Normalize so the globals match the shape the React 18 UMD builds had:
-          // - React / Redux / ReactRedux keep their full namespace (named exports).
-          // - ReactDOM merges the classic + client entry so both createPortal and
-          //   createRoot are available (createRoot moved to react-dom/client in v19).
-          // - styled-components' global must be the callable default (styled) with
-          //   its named exports (ThemeProvider, withTheme, css, keyframes, ...)
-          //   attached, since the kepler.gl bundle relies on both.
-          window.React = React.default || React;
-          window.ReactDOM = Object.assign({}, ReactDOM.default || ReactDOM, ReactDOMClient);
-          window.Redux = Redux.default || Redux;
-          window.ReactRedux = ReactRedux.default || ReactRedux;
-          window.styled = Object.assign(StyledComponents.default, StyledComponents);
-
-          function loadScript(src) {
-            return new Promise(function(resolve, reject) {
-              var script = document.createElement('script');
-              script.src = src;
-              script.crossOrigin = 'anonymous';
-              script.onload = resolve;
-              script.onerror = reject;
-              document.head.appendChild(script);
-            });
-          }
-
-          // Load the kepler.gl UMD bundle after the globals are in place, then run
-          // the app bootstrap scripts (marked as type="text/kepler-bootstrap").
-          loadScript('https://unpkg.com/kepler.gl@3.3.0-alpha.6/umd/keplergl.min.js')
-            .then(function() {
+        <script src="lib/kepler-react19-deps.min.js"></script>
+        <script>
+          (function() {
+            var script = document.createElement('script');
+            script.src = 'https://unpkg.com/kepler.gl@3.3.0-alpha.6/umd/keplergl.min.js';
+            script.integrity = 'sha384-KHOV4I1O1IXp2vuRB9gEra+XhwQOr51T/ARJZ0WASvpxTr3ELhQuoWR8FgAwYmGJ';
+            script.crossOrigin = 'anonymous';
+            script.onload = function() {
+              // Run the app bootstrap scripts (marked as type="text/kepler-bootstrap").
               var bootstraps = document.querySelectorAll('script[type="text/kepler-bootstrap"]');
               bootstraps.forEach(function(node) {
-                var script = document.createElement('script');
-                script.text = node.textContent;
-                document.body.appendChild(script);
+                var s = document.createElement('script');
+                s.text = node.textContent;
+                document.body.appendChild(s);
               });
-            })
-            .catch(function(error) {
+            };
+            script.onerror = function(error) {
               console.error('kepler.gl: failed to load UMD bundle', error);
               window._keplerShowLoadError('Failed to load the map bundle. Check your internet connection and reload the page.');
-            });
+            };
+            document.head.appendChild(script);
+          })();
         </script>
         <style type="text/css">
           body {margin: 0; padding: 0; overflow: hidden;}
