@@ -10,7 +10,16 @@
 <style>
   :root { --ink:#1f2933; --muted:#52606d; --line:#d5dbe1; --bg:#fff; --accent:#1f2933; }
   html, body { margin:0; height:100%; font-family:"Hiragino Sans","Yu Gothic UI","Meiryo",sans-serif; color:var(--ink); background:var(--bg); }
-  #map { position:absolute; inset:0; }
+  #maps { position:absolute; inset:0; display:flex; }
+  #maps .m { position:relative; flex:1; min-width:0; }
+  #maps .map { position:absolute; inset:0; }
+  #maps .m + .m { border-left:2px solid #fff; }
+  .tag { position:absolute; top:10px; left:50%; transform:translateX(-50%); z-index:2; background:rgba(31,41,51,.88); color:#fff; padding:3px 11px; border-radius:12px; font-size:12.5px; font-weight:600; pointer-events:none; white-space:nowrap; }
+  .cur { width:12px; height:12px; border:2px solid #111; border-radius:50%; background:rgba(255,255,255,.6); pointer-events:none; }
+  body.cmp #maps { left:336px; }  /* 比較ではパネルの右に2枚並べる */
+  table.cmp { border-collapse:collapse; margin-top:4px; }
+  table.cmp td, table.cmp th { padding:1px 6px 1px 0; text-align:left; font-weight:normal; }
+  table.cmp th { color:var(--muted); font-size:11.5px; }
   #panel { position:absolute; top:12px; left:12px; width:310px; max-height:calc(100% - 48px); overflow:auto; background:var(--bg); box-sizing:border-box;
            border:1px solid var(--line); border-radius:8px; padding:14px; font-size:13px; line-height:1.55; box-shadow:0 1px 6px rgba(0,0,0,.15); }
   h1 { font-size:16px; margin:0 0 2px; }
@@ -32,11 +41,13 @@
   ul { margin:6px 0 0; padding-left:17px; }
   .maplibregl-popup-content { font-size:12.5px; line-height:1.6; }
   .now { font-weight:700; }
-  @media (max-width:600px){ #panel{ left:8px; right:8px; width:auto; top:auto; bottom:120px; max-height:40%; } }  /* 帰属表示と縮尺に重ねない */
+  @media (max-width:600px){ #panel{ left:8px; right:8px; width:auto; top:auto; bottom:120px; max-height:40%; }  /* 帰属表示と縮尺に重ねない */
+    body.cmp #maps { left:0; bottom:40%; flex-direction:column; } body.cmp #maps .m + .m { border-left:none; border-top:2px solid #fff; }
+    body.cmp #panel { top:calc(60% + 6px); bottom:6px; max-height:none; } }  /* 比較は地図を上6割に上下で並べ、パネルは下4割 */
 </style>
 </head>
 <body>
-<div id="map"></div>
+<div id="maps"></div>
 <div id="panel">
   <h1>都市の 3-30-300</h1>
   <p class="sub">住まいから見た、樹木と公園の足りなさ</p>
@@ -67,7 +78,7 @@
   </details>
 </div>
 <script>
-const AREAS = {"jp": {"label": "全国", "center": [137.5, 37.0], "zoom": 5, "term": "公園・緑地", "units": "japan", "res": "住居判定: Overture で非住宅と分かる建物を除いた残り。公園・緑地: Overture 土地利用(OpenStreetMap 由来)の公園系、国土数値情報 P13(2011)、JAXA 土地被覆 2024 と CHMv2 から作った緑の塊", "notes": ["対象は全国(所属未定地と北方領土を除く)。樹高の観測はタイルごとに異なります。建物は 2026年10月版。", "住居の判定には店舗や工場の一部が混ざります。OpenStreetMap の整備状況は地域で差があります。", "「300」の緑地には、私有地や立ち入れない緑地も混ざります。特に郊外や山沿いでは、達成が実際より高く出ます。"], "parts": {"h3_10": 2, "town": 2}, "no_fine": true}};
+const AREAS = {"jp_cmp": {"center": [137.5, 37.0], "zoom": 5, "units": "japan", "no_fine": true, "label": "全国 S1 と S2 を左右に並べて比較", "compare": ["jp_s1", "jp"], "res": "住居判定: Overture で非住宅と分かる建物を除いた残り。公園: Overture 土地利用(OpenStreetMap 由来)の公園系と国土数値情報 P13(2011、霊園を除く)。S2 の公園・緑地: Overture 土地利用(OpenStreetMap 由来)の公園系、国土数値情報 P13(2011)、JAXA 土地被覆 2024 と CHMv2 から作った緑の塊", "notes": ["対象は全国(所属未定地と北方領土を除く)。樹高の観測はタイルごとに異なります。建物は 2026年10月版。", "住居の判定には店舗や工場の一部が混ざります。OpenStreetMap の整備状況は地域で差があります。", "「300」の公園は OpenStreetMap と2011年の P13 によるので、自治体の公園台帳にある公園の一部が抜けます。達成は実際より低く出ることがあります。", "「300」の緑地には、私有地や立ち入れない緑地も混ざります。特に郊外や山沿いでは、達成が実際より高く出ます。"], "popw": true}, "jp_s1": {"label": "全国 S1(「300」= 公園)", "center": [137.5, 37.0], "zoom": 5, "term": "公園", "units": "japan", "res": "住居判定: Overture で非住宅と分かる建物を除いた残り。公園: Overture 土地利用(OpenStreetMap 由来)の公園系と国土数値情報 P13(2011、霊園を除く)", "notes": ["対象は全国(所属未定地と北方領土を除く)。樹高の観測はタイルごとに異なります。建物は 2026年10月版。", "住居の判定には店舗や工場の一部が混ざります。OpenStreetMap の整備状況は地域で差があります。", "「300」の公園は OpenStreetMap と2011年の P13 によるので、自治体の公園台帳にある公園の一部が抜けます。達成は実際より低く出ることがあります。"], "parts": {"h3_10": 2, "town": 2}, "no_fine": true, "ver": "S1", "popw": true}, "jp": {"label": "全国 S2(「300」= 公園・緑地)", "center": [137.5, 37.0], "zoom": 5, "term": "公園・緑地", "units": "japan", "res": "住居判定: Overture で非住宅と分かる建物を除いた残り。公園・緑地: Overture 土地利用(OpenStreetMap 由来)の公園系、国土数値情報 P13(2011)、JAXA 土地被覆 2024 と CHMv2 から作った緑の塊", "notes": ["対象は全国(所属未定地と北方領土を除く)。樹高の観測はタイルごとに異なります。建物は 2026年10月版。", "住居の判定には店舗や工場の一部が混ざります。OpenStreetMap の整備状況は地域で差があります。", "「300」の緑地には、私有地や立ち入れない緑地も混ざります。特に郊外や山沿いでは、達成が実際より高く出ます。"], "parts": {"h3_10": 2, "town": 2}, "no_fine": true, "ver": "S2", "popw": true}};
 const NMISS = ["すべて達成","1項目不足","2項目不足","3項目不足"];  // 添字が不足項目数
 const PCTB = [0,10,25,50,75], PCTL = ["10%未満","10〜25%","25〜50%","50〜75%","75%以上"];
 // 各指標: 広域の属性と区分、10m図の区分。goal は「ここから達成」の区分番号。濃いほど良い
@@ -88,13 +99,24 @@ const IND = {
 const COMMON = ["「300」は0.5ha以上の公園で、小さな公園は数えません。距離は道路沿いです。入口の位置が無いので、公園から30m以内の道路はすべて入口とみなしており、達成はやや高めに出ます。",
   "「3」は衛星由来の樹高から推定した樹頂点で、実際の本数とは一致しません。窓からの見え方も測っていません。",
   "10m図の「3」は建物による遮りを見ていないので、六角形・メッシュ・町丁目より達成が高く出ます。",
-  "衛星由来の樹高は都市の小さな樹木を捉えきれていない可能性があり、実測との照合はまだです。特に「30」の値はそのまま結論にしないでください。",
+  "衛星由来の樹高は都市の小さな樹木を捉えきれません。兵庫県の7か所で航空レーザーと比べたところ、市街地の樹冠率は実測の4〜8割で、街路樹や庭木ほど落ちていました。大きな樹林はほぼ合います。市街地は実測でも半径250mの樹冠率が30%に届く住まいが少ないので「30」の達成率への影響は小さい一方、「3」は少なめに出ています。",
   "10m図は住居建物の近くだけに色を付けています。建物が数棟しかない単位は、割合が0%や100%に振れやすくなります。棟数はクリックで確認できます。"];
 const $ = id => document.getElementById(id);
 const params = new URLSearchParams(location.search);
 const area = AREAS[params.get("area")] ? params.get("area") : Object.keys(AREAS)[0];
 const A = AREAS[area];
-if (A.term) {  // 「300」の対象を公園と緑地にした版(D-584)
+// 比較(A.compare): 2つの版を左右に並べて動きをそろえる。並べる版は同じ単位(全国)で、データは 33300_data/<版> にある(D-589)
+const KEYS = A.compare || [area];
+const GREEN = k => (AREAS[k].term || "").includes("緑地");  // 「300」の対象に緑地を含む版(D-584)
+if (A.compare) {
+  const r = IND.r300, [L, R] = KEYS.map(k=>AREAS[k]);
+  r.q = `近くに公園があるか(${L.ver}・${R.ver})`; r.d = `道路で300m以内に0.5ha以上の公園があるか。${L.ver}(左)は公園だけ、${R.ver}(右)は公園と緑地を数えます。`;
+  r.fineT = "10m図: 公園・緑地までの道路距離";
+  COMMON[0] = `左右で違うのは「300」の対象だけです。${L.ver}(左)は公園だけ、${R.ver}(右)は公園に加えて、土地被覆と樹高から機械的に作った緑地を数えます。緑地からはゴルフ場、墓地、農地、学校など利用できないと分かる土地を除きましたが、私有地や立ち入れない場所も混ざります。距離は道路沿いで、公園・緑地から30m以内の道路を入口とみなします。「3」「30」は左右で同じです。`;
+  document.querySelector(".sub").textContent = "住まいから見た、樹木と公園の足りなさ(公園だけの版と、緑地も数える版の比較)";
+  $("src-300").textContent = `300: 建物から道路で300m以内に0.5ha以上の公園(${L.ver})、公園・緑地(${R.ver})(高速・有料・建設中の道路を除く)`;
+  document.body.classList.add("cmp");
+} else if (GREEN(area)) {  // 「300」の対象を公園と緑地にした版(D-584)
   const r = IND.r300;
   r.q = "近くに緑地があるか"; r.d = "道路で300m以内に0.5ha以上の公園や緑地があるか。"; r.fineT = "10m図: 公園・緑地までの道路距離";
   COMMON[0] = "「300」は0.5ha以上の公園と緑地です。緑地は土地被覆と樹高から機械的に作ったもので、ゴルフ場、墓地、農地、学校など利用できないと分かる土地は除きましたが、私有地や立ち入れない場所も混ざります。距離は道路沿いで、緑地から30m以内の道路を入口とみなします。";
@@ -104,18 +126,23 @@ if (A.term) {  // 「300」の対象を公園と緑地にした版(D-584)
 let ind = IND[params.get("ind")] ? params.get("ind") : "all";
 
 $("area").innerHTML = Object.entries(AREAS).map(([k,v])=>`<option value="${k}"${k===area?" selected":""}>${v.label}</option>`).join("");
-$("area").addEventListener("change",e=>{ location.href = `?area=${e.target.value}&ind=${ind}`; });
+$("area").addEventListener("change",e=>{ location.href = `?area=${e.target.value}&ind=${ind}${location.hash}`; });  // 版を替えても見ている場所は保つ
 if (Object.keys(AREAS).length===1) { $("area").style.display = "none"; document.querySelector('label[for="area"]').style.display = "none"; }  // 地域が1つなら切替を出さない
 if (A.no_fine) {  // 10m図についての注意を外し、少数棟の注意だけ残す
   COMMON.splice(2,1);
   COMMON[COMMON.length-1] = "建物が数棟しかない単位は、割合が0%や100%に振れやすくなります。棟数はクリックで確認できます。";
+}
+if (A.popw) {  // 全国版: 割合は住む人の割合(国勢調査2020 250mメッシュの人口を延床の比で建物に配った推計人数で重み付け、D-883)
+  for (const k of ["r3","r300"]) IND[k].wideT = IND[k].wideT.replace("建物の割合","住む人の割合");
+  IND.r30.wideT = "広域: 住まいから半径250mの樹冠率(住む人の平均)";
+  IND.all.d = IND.all.d.replace("建物で最も多い項目数","住む人で最も多い項目数");
+  COMMON[COMMON.length-1] = "割合は住む人の割合です。国勢調査2020 の250mメッシュ人口を、メッシュの中の住居建物に延床面積の比で配って重みにしました(建物ごとの人数は推計)。人の住まないメッシュは灰色です。住む人が少ない単位は、割合が0%や100%に振れやすくなります。人数と棟数はクリックで確認できます。";
 }
 $("notes").innerHTML = [...A.notes, ...COMMON].map(t=>`<li>${t}</li>`).join("");
 $("src-res").textContent = A.res;
 $("tabs").innerHTML = Object.entries(IND).map(([k,v])=>`<button type="button" data-k="${k}">${v.name}</button>`).join("");
 
 const proto = new pmtiles.Protocol(); maplibregl.addProtocol("pmtiles", proto.tile);
-const base = new URL("33300_data/"+area+"/", location.href).href;
 // H3 は res9→10→11 をズームで切り替え、10m図は H3 ならズーム16、ほかは14から
 const SKIP = A.skip || [];  // 無い単位(関東の h3_11 は GitHub の1ファイル上限を超えるので公開せず、h3_10 を拡大して使う)
 // 六角形の幅が8画素前後を保つように切り替える。数字はその解像度を使う上限のズーム
@@ -133,21 +160,11 @@ const MESH_NAME = {mesh:"250m",mesh1km:"1km",mesh500:"500m"};
 const group = l => l.startsWith("h3") ? "h3" : l.startsWith("mesh") ? "mesh" : l;
 const shownIn = (l,u) => group(l)===u || (u==="mesh" && HAS_COARSE && COARSE.includes(l));
 const fineZoom = () => $("unit").value==="h3" ? 16 : 14;
-// GitHub の1ファイル上限を超える層は地域ごとのファイルに分けてある(A.parts、05k_split)。1つの層を分けたファイルの数だけの図層で描く
-const PARTS = A.parts || {};
 // 全国版は公開の容量(1サイト1GB)に収めるため10m図を載せない(A.no_fine、D-604)。拡大しても集計図のまま見せる
 const FINE = !A.no_fine;
-const files = l => PARTS[l] ? Array.from({length:PARTS[l]},(_,i)=>`${l}_${i+1}`) : [l];
-const LIDS = {};  // 層の名前 → 地図の図層の id
-const each = (id,f) => (LIDS[id]||[]).forEach(f);
-function setOpacity(){ for (const l of UNITS) each(l+"_f",i=>map.setPaintProperty(i,"fill-opacity",FINE?["step",["zoom"],0.85,fineZoom(),0]:0.85)); }
-const map = new maplibregl.Map({ container:"map", center:A.center, zoom:A.zoom, minZoom:Math.min(9,A.zoom), maxZoom:17, hash:true,
-  style:{ version:8, sources:{ gsi:{ type:"raster", tiles:["https://cyberjapandata.gsi.go.jp/xyz/pale/{z}/{x}/{y}.png"], tileSize:256, maxzoom:18,
-    attribution:'<a href="https://maps.gsi.go.jp/development/ichiran.html">地理院タイル</a> | 樹高: Meta/WRI CHMv2 (CC BY 4.0) | 建物・公園: Overture Maps, © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors (ODbL) | '+(A.term?'JAXA 土地被覆 2024':'東京都 緑のオープンデータ')+' | 国土数値情報 P13, N13' } },
-    layers:[{ id:"gsi", type:"raster", source:"gsi", paint:{ "raster-saturation":-0.6 } }] } });
-if (innerWidth <= 600) map.setPadding({ bottom: innerHeight * 0.4 + 120 });  // スマホではパネルの上に地域が来るように
-map.addControl(new maplibregl.NavigationControl(), "top-right");
-map.addControl(new maplibregl.ScaleControl(), "bottom-right");
+const MAPS = [];  // 地図ごとに { map, LIDS(層の名前 → 図層の id), B(版の設定) }
+const each = (id,f) => MAPS.forEach(M=>(M.LIDS[id]||[]).forEach(i=>f(i,M.map)));
+function setOpacity(){ for (const l of UNITS) each(l+"_f",(i,m)=>m.setPaintProperty(i,"fill-opacity",FINE?["step",["zoom"],0.85,fineZoom(),0]:0.85)); }
 
 function colorExpr(){
   const I = IND[ind];
@@ -157,56 +174,109 @@ function colorExpr(){
 }
 const row = (c,t) => `<div class="lg"><span class="sw" style="background:${c}"></span>${t}</div>`;
 function legend(){
-  const I = IND[ind], fine = FINE && map.getZoom() >= fineZoom();
+  const I = IND[ind], map = MAPS[0].map, fine = FINE && map.getZoom() >= fineZoom();
   $("what").innerHTML = `<b>${I.q}</b>${I.d}`;
   let h = "";
   const labels = fine ? I.fine : I.wide, g = fine ? I.goal : I.wideGoal;
   h += `<div class="lgt">${fine?I.fineT:I.wideT}</div>`;
   h += labels.map((t,i)=>(i===g?`<div class="goal">↓ ここから達成</div>`:"")+row(I.colors[i],t)).join("");
-  h += `<p class="hint">${!FINE?"この版には10m図がありません。拡大しても六角形・メッシュ・町丁目のままです。":fine?`ズーム${fineZoom()}より引くと集計図に戻ります。`:`ズーム${fineZoom()}まで拡大すると10m図に切り替わります。`}${HAS_COARSE&&$("unit").value==="mesh"&&map.getZoom()<MESH_MIN?`${JP?"":"250m"}メッシュはズーム${MESH_MIN}から表示します。今は六角形です。`:""}</p>`;
+  h += `<p class="hint">${!FINE?"この版には10m図がありません。拡大しても六角形・メッシュ・町丁目のままです。":fine?`ズーム${fineZoom()}より引くと集計図に戻ります。`:`ズーム${fineZoom()}まで拡大すると10m図に切り替わります。`}${HAS_COARSE&&$("unit").value==="mesh"&&map.getZoom()<MESH_MIN?`${JP?"":"250m"}メッシュはズーム${MESH_MIN}から表示します。今は六角形です。`:""}${A.compare?"左右の地図は一緒に動きます。クリックすると両方の値を並べて出します。":""}</p>`;
   $("legend").innerHTML = h;
   document.querySelectorAll("#tabs button").forEach(b=>{ const on=b.dataset.k===ind; b.setAttribute("aria-pressed",on); b.style.background=on?IND[b.dataset.k].tone:""; });
 }
 function apply(){
   legend();
-  if (!LIDS.town_f) return;  // 読み込み前の操作は load 後の apply で反映する
+  if (!MAPS.every(M=>M.LIDS.town_f)) return;  // 読み込み前の操作は load 後の apply で反映する
   const u = $("unit").value;
-  for (const l of UNITS) each(l+"_f",i=>{ map.setLayoutProperty(i,"visibility",shownIn(l,u)?"visible":"none"); map.setPaintProperty(i,"fill-color",colorExpr()); });
-  if (HAS_COARSE) each(LAST_COARSE+"_f",i=>map.setLayerZoomRange(i,RANGE[LAST_COARSE].minzoom,u==="mesh"?MESH_MIN:RANGE[LAST_COARSE].maxzoom));
-  for (const k of Object.values(IND)) each("r_"+k.ras,i=>map.setLayerZoomRange(i,fineZoom(),24));
+  for (const l of UNITS) each(l+"_f",(i,m)=>{ m.setLayoutProperty(i,"visibility",shownIn(l,u)?"visible":"none"); m.setPaintProperty(i,"fill-color",colorExpr()); });
+  if (HAS_COARSE) each(LAST_COARSE+"_f",(i,m)=>m.setLayerZoomRange(i,RANGE[LAST_COARSE].minzoom,u==="mesh"?MESH_MIN:RANGE[LAST_COARSE].maxzoom));
+  for (const k of Object.values(IND)) each("r_"+k.ras,(i,m)=>m.setLayerZoomRange(i,fineZoom(),24));
   setOpacity();
-  for (const k of Object.values(IND)) each("r_"+k.ras,i=>map.setLayoutProperty(i,"visibility",k.ras===IND[ind].ras?"visible":"none"));
+  for (const k of Object.values(IND)) each("r_"+k.ras,(i,m)=>m.setLayoutProperty(i,"visibility",k.ras===IND[ind].ras?"visible":"none"));
 }
-// load は背景地図のタイルを待つので、背景が遅くても評価の図を出せるよう style.load で追加する
-map.once("style.load",()=>{
-  for (const l of UNITS) {
-    LIDS[l+"_f"] = files(l).map(f=>{
-      map.addSource(f,{type:"vector",url:"pmtiles://"+base+f+".pmtiles"});
-      // ズーム14以上は透明にしてクリックだけ受ける
-      map.addLayer({id:f+"_f",type:"fill",source:f,"source-layer":l,...(RANGE[l]||{}),paint:{"fill-color":"#ccc","fill-opacity":0.85,
-        ...(group(l)==="h3"?{"fill-antialias":false}:{"fill-outline-color":"rgba(60,60,60,.25)"})}});
-      return f+"_f"; });
+// クリックした点の集計単位の属性。比較では、もう一方の地図の同じ点も引く
+function propsAt(M, lngLat){
+  const ids = UNITS.flatMap(l=>M.LIDS[l+"_f"]||[]);
+  const f = M.map.queryRenderedFeatures(M.map.project(lngLat),{layers:ids});
+  return f.length ? f[0].properties : null;
+}
+const line = (k,t) => `<div class="${ind===k?"now":""}">${t}</div>`;
+function popupHtml(l, lngLat){
+  const ps = MAPS.map(M=>propsAt(M,lngLat)), p = ps.find(Boolean);
+  if (!p) return null;
+  const t = l==="town"?`${p.CITY_NAME||""} ${p.S_NAME||""}`:group(l)==="mesh"?`${MESH_NAME[l]}メッシュ ${p.mesh}`:"六角形(H3)";
+  const pc = a => p[a]==null ? "—" : `${p[a]}%`;  // 人の住まない単位は割合が無い
+  let body = (A.popw||AREAS[KEYS[0]].popw ? `住む人 ${p.pop==null?"—":"約"+p.pop.toLocaleString()+"人(推計)"}、住居建物 ${p.n} 棟<br>` : `住居建物 ${p.n} 棟<br>`)+line("r3",`「3」達成 ${pc("pct_3")}`)+line("r30",`「30」達成 ${pc("pct_30")}(半径250mの樹冠率 平均 ${pc("canopy250")})`);
+  if (MAPS.length===1) {
+    body += line("r300",`「300」達成 ${pc("pct_300")}(${A.term||"公園"}まで道路で 中央値 ${p.dist_med}m)`)+line("all",`3つとも達成 ${pc("pct_all")} / 最も多いのは ${p.short_n==null?"—":NMISS[p.short_n]}`);
+  } else {
+    const v = (q,a,s="") => q && q[a]!=null ? `${q[a]}${s}` : "—";
+    body += `<table class="cmp"><tr><th></th>${MAPS.map(M=>`<th>${M.B.ver}(${M.B.term})</th>`).join("")}</tr>`+
+      `<tr class="${ind==="r300"?"now":""}"><td>「300」達成</td>${ps.map(q=>`<td>${v(q,"pct_300","%")}</td>`).join("")}</tr>`+
+      `<tr class="${ind==="r300"?"now":""}"><td>道路距離 中央値</td>${ps.map(q=>`<td>${v(q,"dist_med","m")}</td>`).join("")}</tr>`+
+      `<tr class="${ind==="all"?"now":""}"><td>3つとも達成</td>${ps.map(q=>`<td>${v(q,"pct_all","%")}</td>`).join("")}</tr>`+
+      `<tr class="${ind==="all"?"now":""}"><td>最も多い不足</td>${ps.map(q=>`<td>${q&&q.short_n!=null?NMISS[q.short_n]:"—"}</td>`).join("")}</tr></table>`;
   }
-  if (FINE) for (const k of Object.values(IND)) {
-    LIDS["r_"+k.ras] = files(k.ras).map(f=>{
-      map.addSource("r"+f,{type:"raster",url:"pmtiles://"+base+f+".pmtiles",tileSize:256});
-      map.addLayer({id:"r_"+f,type:"raster",source:"r"+f,minzoom:14,paint:{"raster-resampling":"nearest","raster-opacity":0.8,"raster-fade-duration":0}});
-      return "r_"+f; });
-  }
-  apply();
-  const pop = new maplibregl.Popup({closeButton:true,closeOnClick:true});
-  const line = (k,t) => `<div class="${ind===k?"now":""}">${t}</div>`;
-  for (const l of UNITS) {
-    each(l+"_f",id=>map.on("click",id,e=>{ const p=e.features[0].properties;
-      const t=l==="town"?`${p.CITY_NAME||""} ${p.S_NAME||""}`:group(l)==="mesh"?`${MESH_NAME[l]}メッシュ ${p.mesh}`:"六角形(H3)";
-      const body=`住居建物 ${p.n} 棟<br>`+line("r3",`「3」達成 ${p.pct_3}%`)+
-       line("r30",`「30」達成 ${p.pct_30}%(半径250mの樹冠率 平均 ${p.canopy250}%)`)+
-       line("r300",`「300」達成 ${p.pct_300}%(${A.term||"公園"}まで道路で 中央値 ${p.dist_med}m)`)+
-       line("all",`3つとも達成 ${p.pct_all}% / 最も多いのは ${NMISS[p.short_n]}`);
-      pop.setLngLat(e.lngLat).setHTML(`<b>${t}</b>${body?"<br>":""}${body}`).addTo(map); }));
-  }
-});
-map.on("zoomend",legend);
+  return `<b>${t}</b><br>${body}`;
+}
+
+function makeMap(k, idx){
+  const B = AREAS[k], LIDS = {}, PARTS = B.parts || {};
+  const base = new URL("33300_data/"+k+"/", location.href).href;
+  // GitHub の1ファイル上限を超える層は地域ごとのファイルに分けてある(parts、05k_split)。1つの層を分けたファイルの数だけの図層で描く
+  const files = l => PARTS[l] ? Array.from({length:PARTS[l]},(_,i)=>`${l}_${i+1}`) : [l];
+  const box = document.createElement("div"); box.className = "m"; $("maps").appendChild(box);
+  const el = document.createElement("div"); el.className = "map"; box.appendChild(el);
+  if (A.compare) { const t = document.createElement("div"); t.className = "tag"; t.textContent = `${B.ver}「300」= ${B.term}`; box.appendChild(t); }
+  const src = GREEN(k) ? "JAXA 土地被覆 2024" : B.term ? "" : "東京都 緑のオープンデータ | ";
+  const map = new maplibregl.Map({ container:el, center:A.center, zoom:A.zoom, minZoom:Math.min(9,A.zoom), maxZoom:17, hash:idx===0, ...(A.compare?{attributionControl:{compact:true}}:{}),  // 比較は地図が狭いので帰属表示をたたむ
+    style:{ version:8, sources:{ gsi:{ type:"raster", tiles:["https://cyberjapandata.gsi.go.jp/xyz/pale/{z}/{x}/{y}.png"], tileSize:256, maxzoom:18,
+      attribution:'<a href="https://maps.gsi.go.jp/development/ichiran.html">地理院タイル</a> | 樹高: Meta/WRI CHMv2 (CC BY 4.0) | 建物・公園: Overture Maps, © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors (ODbL) | '+(GREEN(k)?src+' | ':src)+'国土数値情報 P13, N13' } },
+      layers:[{ id:"gsi", type:"raster", source:"gsi", paint:{ "raster-saturation":-0.6 } }] } });
+  if (innerWidth <= 600 && !A.compare) map.setPadding({ bottom: innerHeight * 0.4 + 120 });  // スマホではパネルの上に地域が来るように
+  map.addControl(new maplibregl.NavigationControl(), "top-right");
+  if (!A.compare || idx===KEYS.length-1) map.addControl(new maplibregl.ScaleControl(), "bottom-right");
+  if (A.compare) map.once("idle",()=>el.querySelectorAll(".maplibregl-compact-show").forEach(e=>{ e.classList.remove("maplibregl-compact-show"); e.removeAttribute("open"); }));  // 開いた状態で始まるのを閉じる(i で開ける)
+  const M = { map, LIDS, B };
+  MAPS.push(M);
+  // load は背景地図のタイルを待つので、背景が遅くても評価の図を出せるよう style.load で追加する
+  map.once("style.load",()=>{
+    for (const l of UNITS) {
+      LIDS[l+"_f"] = files(l).map(f=>{
+        map.addSource(f,{type:"vector",url:"pmtiles://"+base+f+".pmtiles"});
+        // ズーム14以上は透明にしてクリックだけ受ける
+        map.addLayer({id:f+"_f",type:"fill",source:f,"source-layer":l,...(RANGE[l]||{}),paint:{"fill-color":"#ccc","fill-opacity":0.85,
+          ...(group(l)==="h3"?{"fill-antialias":false}:{"fill-outline-color":"rgba(60,60,60,.25)"})}});
+        return f+"_f"; });
+    }
+    if (FINE) for (const r of Object.values(IND)) {
+      LIDS["r_"+r.ras] = files(r.ras).map(f=>{
+        map.addSource("r"+f,{type:"raster",url:"pmtiles://"+base+f+".pmtiles",tileSize:256});
+        map.addLayer({id:"r_"+f,type:"raster",source:"r"+f,minzoom:14,paint:{"raster-resampling":"nearest","raster-opacity":0.8,"raster-fade-duration":0}});
+        return "r_"+f; });
+    }
+    apply();
+    const pop = new maplibregl.Popup({closeButton:true,closeOnClick:true});
+    for (const l of UNITS) each(l+"_f",(id,m)=>{ if (m===map) map.on("click",id,e=>{ const h = popupHtml(l,e.lngLat); if (h) pop.setLngLat(e.lngLat).setHTML(h).addTo(map); }); });
+  });
+  return M;
+}
+KEYS.forEach(makeMap);
+if (MAPS.length > 1) {
+  // 左右の地図の位置をそろえ、カーソルの位置をもう一方の地図に印で出す
+  let busy = false;
+  const c0 = MAPS[0].map;  // 左の地図は URL の位置(hash)で始まるので、右をそこに合わせる
+  MAPS.slice(1).forEach(o=>o.map.jumpTo({center:c0.getCenter(),zoom:c0.getZoom(),bearing:c0.getBearing(),pitch:c0.getPitch()}));
+  const cur = MAPS.map(M=>{ const d = document.createElement("div"); d.className = "cur"; d.style.display = "none"; return new maplibregl.Marker({element:d}).setLngLat([0,0]).addTo(M.map); });
+  MAPS.forEach((M,i)=>{
+    M.map.on("move",()=>{ if (busy) return; busy = true;
+      MAPS.forEach(o=>{ if (o!==M) o.map.jumpTo({center:M.map.getCenter(),zoom:M.map.getZoom(),bearing:M.map.getBearing(),pitch:M.map.getPitch()}); });
+      busy = false; });
+    M.map.on("mousemove",e=>cur.forEach((c,j)=>{ c.getElement().style.display = j===i ? "none" : ""; if (j!==i) c.setLngLat(e.lngLat); }));
+    M.map.getCanvas().addEventListener("mouseleave",()=>cur.forEach(c=>c.getElement().style.display="none"));
+  });
+}
+MAPS[0].map.on("zoomend",legend);
 $("tabs").addEventListener("click",e=>{ const k=e.target.dataset&&e.target.dataset.k; if(k){ ind=k; apply(); } });
 $("unit").addEventListener("change",apply);
 legend();
