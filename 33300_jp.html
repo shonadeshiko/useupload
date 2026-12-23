@@ -78,7 +78,7 @@
   </details>
 </div>
 <script>
-const AREAS = {"jp_cmpc": {"center": [137.5, 37.0], "zoom": 5, "units": "japan", "no_fine": true, "popw": true, "label": "全国 S2 の樹冠 CHMv2 のままと補正後を左右に比較", "compare": ["jp", "jp_corr"], "res": "住居判定: Overture で非住宅と分かる建物を除いた残り。公園・緑地: Overture 土地利用(OpenStreetMap 由来)の公園系、国土数値情報 P13(2011)、JAXA 土地被覆 2024 と CHMv2 から作った緑の塊", "notes": ["対象は全国(所属未定地と北方領土を除く)。樹高の観測はタイルごとに異なります。建物は 2026年10月版。", "住居の判定には店舗や工場の一部が混ざります。OpenStreetMap の整備状況は地域で差があります。", "「300」の緑地には、私有地や立ち入れない緑地も混ざります。特に郊外や山沿いでは、達成が実際より高く出ます。", "樹冠の補正: CHMv2 は小さな木(街路樹・庭木)を見落とし、樹冠を実測の0.13〜0.88倍に少なく出す(関東・中部16地点と兵庫7地点の航空レーザーとの照合)。この版は、住居ごとに CHMv2 の値と周り250mの建て詰まりから、実測ならどうなるかを推計した値で「3」「30」を判定しています(「300」は S2 のまま)。東京23区と兵庫県の住居は、航空レーザーの樹冠そのもので判定しています(23区の1図郭を除く)。推計は全体の水準を合わせる目安で、市区町村どうしの比較には向きません(23区・兵庫で実測と比べると、県や23区全体ではほぼ合う一方、市区町村ごとには ±6pt ほどずれ、並び順はほとんど良くならない)。照合した地点から外れた所(山あいの集落など)では特に不確かです。"]}, "jp_corr": {"label": "全国 S2 樹冠を補正(点群との照合から推計)", "center": [137.5, 37.0], "zoom": 5, "term": "公園・緑地", "units": "japan", "popw": true, "res": "住居判定: Overture で非住宅と分かる建物を除いた残り。公園・緑地: Overture 土地利用(OpenStreetMap 由来)の公園系、国土数値情報 P13(2011)、JAXA 土地被覆 2024 と CHMv2 から作った緑の塊", "notes": ["対象は全国(所属未定地と北方領土を除く)。樹高の観測はタイルごとに異なります。建物は 2026年10月版。", "住居の判定には店舗や工場の一部が混ざります。OpenStreetMap の整備状況は地域で差があります。", "「300」の緑地には、私有地や立ち入れない緑地も混ざります。特に郊外や山沿いでは、達成が実際より高く出ます。", "樹冠の補正: CHMv2 は小さな木(街路樹・庭木)を見落とし、樹冠を実測の0.13〜0.88倍に少なく出す(関東・中部16地点と兵庫7地点の航空レーザーとの照合)。この版は、住居ごとに CHMv2 の値と周り250mの建て詰まりから、実測ならどうなるかを推計した値で「3」「30」を判定しています(「300」は S2 のまま)。東京23区と兵庫県の住居は、航空レーザーの樹冠そのもので判定しています(23区の1図郭を除く)。推計は全体の水準を合わせる目安で、市区町村どうしの比較には向きません(23区・兵庫で実測と比べると、県や23区全体ではほぼ合う一方、市区町村ごとには ±6pt ほどずれ、並び順はほとんど良くならない)。照合した地点から外れた所(山あいの集落など)では特に不確かです。"], "parts": {"h3_10": 2, "town": 2}, "no_fine": true, "ver": "S2 補正", "corr": true}, "jp_cmp": {"center": [137.5, 37.0], "zoom": 5, "units": "japan", "no_fine": true, "popw": true, "label": "全国 S1 と S2 を左右に並べて比較", "compare": ["jp_s1", "jp"], "res": "住居判定: Overture で非住宅と分かる建物を除いた残り。公園: Overture 土地利用(OpenStreetMap 由来)の公園系と国土数値情報 P13(2011、霊園を除く)。S2 の公園・緑地: Overture 土地利用(OpenStreetMap 由来)の公園系、国土数値情報 P13(2011)、JAXA 土地被覆 2024 と CHMv2 から作った緑の塊", "notes": ["対象は全国(所属未定地と北方領土を除く)。樹高の観測はタイルごとに異なります。建物は 2026年10月版。", "住居の判定には店舗や工場の一部が混ざります。OpenStreetMap の整備状況は地域で差があります。", "「300」の公園は OpenStreetMap と2011年の P13 によるので、自治体の公園台帳にある公園の一部が抜けます。達成は実際より低く出ることがあります。", "「300」の緑地には、私有地や立ち入れない緑地も混ざります。特に郊外や山沿いでは、達成が実際より高く出ます。"]}, "jp_s1": {"label": "全国 S1(「300」= 公園)", "center": [137.5, 37.0], "zoom": 5, "term": "公園", "units": "japan", "popw": true, "res": "住居判定: Overture で非住宅と分かる建物を除いた残り。公園: Overture 土地利用(OpenStreetMap 由来)の公園系と国土数値情報 P13(2011、霊園を除く)", "notes": ["対象は全国(所属未定地と北方領土を除く)。樹高の観測はタイルごとに異なります。建物は 2026年10月版。", "住居の判定には店舗や工場の一部が混ざります。OpenStreetMap の整備状況は地域で差があります。", "「300」の公園は OpenStreetMap と2011年の P13 によるので、自治体の公園台帳にある公園の一部が抜けます。達成は実際より低く出ることがあります。"], "parts": {"h3_10": 2, "town": 2}, "no_fine": true, "ver": "S1"}, "jp": {"label": "全国 S2(「300」= 公園・緑地)", "center": [137.5, 37.0], "zoom": 5, "term": "公園・緑地", "units": "japan", "popw": true, "res": "住居判定: Overture で非住宅と分かる建物を除いた残り。公園・緑地: Overture 土地利用(OpenStreetMap 由来)の公園系、国土数値情報 P13(2011)、JAXA 土地被覆 2024 と CHMv2 から作った緑の塊", "notes": ["対象は全国(所属未定地と北方領土を除く)。樹高の観測はタイルごとに異なります。建物は 2026年10月版。", "住居の判定には店舗や工場の一部が混ざります。OpenStreetMap の整備状況は地域で差があります。", "「300」の緑地には、私有地や立ち入れない緑地も混ざります。特に郊外や山沿いでは、達成が実際より高く出ます。"], "parts": {"h3_10": 2, "town": 2}, "no_fine": true, "ver": "S2"}};
+const AREAS = {"jp_cmp": {"center": [137.5, 37.0], "zoom": 5, "units": "japan", "no_fine": true, "label": "全国 S1 と S2 を左右に並べて比較", "compare": ["jp_s1", "jp"], "res": "住居判定: Overture で非住宅と分かる建物を除いた残り。公園: Overture 土地利用(OpenStreetMap 由来)の公園系と国土数値情報 P13(2011、霊園を除く)。S2 の公園・緑地: Overture 土地利用(OpenStreetMap 由来)の公園系、国土数値情報 P13(2011)、JAXA 土地被覆 2024 と CHMv2 から作った緑の塊", "notes": ["対象は全国(所属未定地と北方領土を除く)。樹高の観測はタイルごとに異なります。建物は 2026年10月版。", "住居の判定には店舗や工場の一部が混ざります。OpenStreetMap の整備状況は地域で差があります。", "「300」の公園は OpenStreetMap と2011年の P13 によるので、自治体の公園台帳にある公園の一部が抜けます。達成は実際より低く出ることがあります。", "「300」の緑地には、私有地や立ち入れない緑地も混ざります。特に郊外や山沿いでは、達成が実際より高く出ます。"], "popw": true}, "jp_s1": {"label": "全国 S1(「300」= 公園)", "center": [137.5, 37.0], "zoom": 5, "term": "公園", "units": "japan", "res": "住居判定: Overture で非住宅と分かる建物を除いた残り。公園: Overture 土地利用(OpenStreetMap 由来)の公園系と国土数値情報 P13(2011、霊園を除く)", "notes": ["対象は全国(所属未定地と北方領土を除く)。樹高の観測はタイルごとに異なります。建物は 2026年10月版。", "住居の判定には店舗や工場の一部が混ざります。OpenStreetMap の整備状況は地域で差があります。", "「300」の公園は OpenStreetMap と2011年の P13 によるので、自治体の公園台帳にある公園の一部が抜けます。達成は実際より低く出ることがあります。"], "parts": {"h3_10": 2, "town": 2}, "no_fine": true, "ver": "S1", "popw": true}, "jp": {"label": "全国 S2(「300」= 公園・緑地)", "center": [137.5, 37.0], "zoom": 5, "term": "公園・緑地", "units": "japan", "res": "住居判定: Overture で非住宅と分かる建物を除いた残り。公園・緑地: Overture 土地利用(OpenStreetMap 由来)の公園系、国土数値情報 P13(2011)、JAXA 土地被覆 2024 と CHMv2 から作った緑の塊", "notes": ["対象は全国(所属未定地と北方領土を除く)。樹高の観測はタイルごとに異なります。建物は 2026年10月版。", "住居の判定には店舗や工場の一部が混ざります。OpenStreetMap の整備状況は地域で差があります。", "「300」の緑地には、私有地や立ち入れない緑地も混ざります。特に郊外や山沿いでは、達成が実際より高く出ます。"], "parts": {"h3_10": 2, "town": 2}, "no_fine": true, "ver": "S2", "popw": true}};
 const NMISS = ["すべて達成","1項目不足","2項目不足","3項目不足"];  // 添字が不足項目数
 const PCTB = [0,10,25,50,75], PCTL = ["10%未満","10〜25%","25〜50%","50〜75%","75%以上"];
 // 各指標: 広域の属性と区分、10m図の区分。goal は「ここから達成」の区分番号。濃いほど良い
@@ -108,14 +108,7 @@ const A = AREAS[area];
 // 比較(A.compare): 2つの版を左右に並べて動きをそろえる。並べる版は同じ単位(全国)で、データは 33300_data/<版> にある(D-589)
 const KEYS = A.compare || [area];
 const GREEN = k => (AREAS[k].term || "").includes("緑地");  // 「300」の対象に緑地を含む版(D-584)
-const CORR = k => !!AREAS[k].corr;  // 樹冠を点群との照合から補正した版(2026-12-21)
-const CMPC = !!A.compare && KEYS.some(CORR);  // CHMv2 のままと補正後の比較
-if (CMPC) {
-  const [L, R] = KEYS.map(k=>AREAS[k]);
-  COMMON[0] = `左右で違うのは「3」「30」の樹冠だけです。${L.ver}(左)は CHMv2 の樹高そのまま、${R.ver}(右)は航空レーザーとの照合から実測ならどうなるかを推計した値です(東京23区と兵庫県は実測の樹冠そのもの)。「300」は左右で同じです。`;
-  document.querySelector(".sub").textContent = "住まいから見た、樹木と公園の足りなさ(CHMv2 のままと、樹冠を補正した版の比較)";
-  document.body.classList.add("cmp");
-} else if (A.compare) {
+if (A.compare) {
   const r = IND.r300, [L, R] = KEYS.map(k=>AREAS[k]);
   r.q = `近くに公園があるか(${L.ver}・${R.ver})`; r.d = `道路で300m以内に0.5ha以上の公園があるか。${L.ver}(左)は公園だけ、${R.ver}(右)は公園と緑地を数えます。`;
   r.fineT = "10m図: 公園・緑地までの道路距離";
@@ -214,19 +207,7 @@ function popupHtml(l, lngLat){
   const t = l==="town"?`${p.CITY_NAME||""} ${p.S_NAME||""}`:group(l)==="mesh"?`${MESH_NAME[l]}メッシュ ${p.mesh}`:"六角形(H3)";
   const pc = a => p[a]==null ? "—" : `${p[a]}%`;  // 人の住まない単位は割合が無い
   let body = (A.popw||AREAS[KEYS[0]].popw ? `住む人 ${p.pop==null?"—":"約"+p.pop.toLocaleString()+"人(推計)"}、住居建物 ${p.n} 棟<br>` : `住居建物 ${p.n} 棟<br>`)+line("r3",`「3」達成 ${pc("pct_3")}`)+line("r30",`「30」達成 ${pc("pct_30")}(半径250mの樹冠率 平均 ${pc("canopy250")})`);
-  if (CORR(KEYS[0]) && MAPS.length===1 && p.pct_lidar!=null) body += `<div class="hint">樹冠: ${p.pct_lidar>=99.5?"航空レーザーの実測":p.pct_lidar<0.5?"CHMv2 から推計(補正)":`実測 ${p.pct_lidar}%・推計 ${Math.round((100-p.pct_lidar)*10)/10}%`}</div>`;
-  if (CMPC) {
-    const v = (q,a,s="") => q && q[a]!=null ? `${q[a]}${s}` : "—";
-    body = (A.popw||AREAS[KEYS[0]].popw ? `住む人 ${p.pop==null?"—":"約"+p.pop.toLocaleString()+"人(推計)"}、住居建物 ${p.n} 棟<br>` : `住居建物 ${p.n} 棟<br>`) +
-      `<table class="cmp"><tr><th></th>${MAPS.map(M=>`<th>${M.B.ver}</th>`).join("")}</tr>`+
-      `<tr class="${ind==="r3"?"now":""}"><td>「3」達成</td>${ps.map(q=>`<td>${v(q,"pct_3","%")}</td>`).join("")}</tr>`+
-      `<tr class="${ind==="r30"?"now":""}"><td>「30」達成</td>${ps.map(q=>`<td>${v(q,"pct_30","%")}</td>`).join("")}</tr>`+
-      `<tr class="${ind==="r30"?"now":""}"><td>樹冠率 平均</td>${ps.map(q=>`<td>${v(q,"canopy250","%")}</td>`).join("")}</tr>`+
-      `<tr class="${ind==="r300"?"now":""}"><td>「300」達成</td>${ps.map(q=>`<td>${v(q,"pct_300","%")}</td>`).join("")}</tr>`+
-      `<tr class="${ind==="all"?"now":""}"><td>3つとも達成</td>${ps.map(q=>`<td>${v(q,"pct_all","%")}</td>`).join("")}</tr>`+
-      `<tr class="${ind==="all"?"now":""}"><td>最も多い不足</td>${ps.map(q=>`<td>${q&&q.short_n!=null?NMISS[q.short_n]:"—"}</td>`).join("")}</tr>`+
-      `<tr><td>樹冠を実測で判定</td>${ps.map(q=>`<td>${q&&q.pct_lidar!=null?q.pct_lidar+"%":"—"}</td>`).join("")}</tr></table>`;
-  } else if (MAPS.length===1) {
+  if (MAPS.length===1) {
     body += line("r300",`「300」達成 ${pc("pct_300")}(${A.term||"公園"}まで道路で 中央値 ${p.dist_med}m)`)+line("all",`3つとも達成 ${pc("pct_all")} / 最も多いのは ${p.short_n==null?"—":NMISS[p.short_n]}`);
   } else {
     const v = (q,a,s="") => q && q[a]!=null ? `${q[a]}${s}` : "—";
@@ -246,7 +227,7 @@ function makeMap(k, idx){
   const files = l => PARTS[l] ? Array.from({length:PARTS[l]},(_,i)=>`${l}_${i+1}`) : [l];
   const box = document.createElement("div"); box.className = "m"; $("maps").appendChild(box);
   const el = document.createElement("div"); el.className = "map"; box.appendChild(el);
-  if (A.compare) { const t = document.createElement("div"); t.className = "tag"; t.textContent = CMPC ? `${B.ver} 樹冠 = ${B.corr?"補正(推計・一部実測)":"CHMv2 のまま"}` : `${B.ver}「300」= ${B.term}`; box.appendChild(t); }
+  if (A.compare) { const t = document.createElement("div"); t.className = "tag"; t.textContent = `${B.ver}「300」= ${B.term}`; box.appendChild(t); }
   const src = GREEN(k) ? "JAXA 土地被覆 2024" : B.term ? "" : "東京都 緑のオープンデータ | ";
   const map = new maplibregl.Map({ container:el, center:A.center, zoom:A.zoom, minZoom:Math.min(9,A.zoom), maxZoom:17, hash:idx===0, ...(A.compare?{attributionControl:{compact:true}}:{}),  // 比較は地図が狭いので帰属表示をたたむ
     style:{ version:8, sources:{ gsi:{ type:"raster", tiles:["https://cyberjapandata.gsi.go.jp/xyz/pale/{z}/{x}/{y}.png"], tileSize:256, maxzoom:18,
