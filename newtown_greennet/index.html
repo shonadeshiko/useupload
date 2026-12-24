@@ -76,7 +76,7 @@
   <div class="grp">背景</div>
   <select id="base"><option value="pale">淡色地図</option><option value="photo">航空写真</option><option value="relief">色別標高図</option></select>
 
-  <p class="hint">「現状」のときは、パッチをクリックすると面積と dPC が出ます。</p>
+  <p class="hint">「現状」のときは、パッチをクリックすると面積と dPC が出ます（最初の1回だけ読み込みに少しかかります）。</p>
 
   <details>
     <summary>読むときの注意</summary>
@@ -86,7 +86,7 @@
       <li>千葉の bridging は、区域を事業区域界で引いたときに成り立ちます。区域を内側へ 100m 引き直すと成り立ちません。</li>
       <li>谷津の斜面林らしさは、傾斜 5°以上・台地面から 5m 以上低い・1976 年の田から 150m 以内、という試算用の仮の基準です。</li>
       <li>千葉の区域界が谷津を避けているのは、1986 年の区域の縮小（2,912ha → 1,933ha）の結果とみられ、計画の意図とは言えません。</li>
-      <li>パッチの形は表示用に 5m で単純化しています。</li>
+      <li>パッチは 10m の画像で表示しています。クリックで出る輪郭は 5m で単純化した形です。</li>
       <li>シナリオは「その場所の緑を全部変えたら」という上限の試算です。低い緑（芝生・草地・農地など）をすべて樹冠にする、などの仮定で、実際の植樹や開発の計画ではありません。シナリオを選ぶと、パッチの色（dPC）はシナリオの後のつながりで計算し直したものに替わります（画像で表示するため、クリックでの値の表示は「現状」のときだけ）。</li>
       <li>シナリオごとに変える面積が違うので、比べるときは「1ha あたり」を見てください。</li>
     </ul>
@@ -141,22 +141,16 @@ const SDESC = {
   deg_out:"区域の外側 0〜250m の帯の樹冠が、開発ですべて失われた場合。千葉では谷津の斜面林に当たる。赤が失われる樹冠。"
 };
 let cur = "chiba", SCN = null;
-const IMGURL = {};
+const CODES = ["tama","kohoku","chiba"], LOADED = new Set(), IMGURL = {};
 const f1 = (v, d=1) => (+v).toFixed(d);
 function showScen() {
   const k = document.getElementById("scen").value;
   document.getElementById("scendesc").textContent = SDESC[k];
-  const showP = document.querySelector('input[data-l="patches"]').checked;
-  const showC = document.querySelector('input[data-l="change"]').checked;
-  for (const c of ["tama","kohoku","chiba"]) if (map.getLayer("scen-"+c)) {
-    map.setFilter("scen-"+c, ["==", ["get","key"], k]);
-    map.setLayoutProperty("scen-"+c, "visibility", k !== "base" && showC ? "visible" : "none");
-    map.setLayoutProperty("patches-"+c, "visibility", k === "base" && showP ? "visible" : "none");
-    if (SCN && map.getSource("img-"+c)) {
-      const r = SCN[c][k];
-      if (IMGURL[c] !== r.png) { IMGURL[c] = r.png; map.getSource("img-"+c).updateImage({ url:`data/${r.png}`, coordinates:r.corners }); }
-      map.setLayoutProperty("img-"+c, "visibility", k !== "base" && showP ? "visible" : "none");
-    }
+  const on = l => document.querySelector(`input[data-l="${l}"]`).checked;
+  for (const c of LOADED) {
+    const r = SCN[c][k];
+    setImg("img-"+c, r.png, r.corners, on("patches"));
+    setImg("chg-"+c, r.chg, r.corners, !!r.chg && on("change"));
   }
   const el = document.getElementById("scenres");
   if (!SCN) { el.innerHTML = ""; return; }
@@ -189,55 +183,93 @@ for (const [c, v] of Object.entries(NT)) {
 }
 pick("chiba", false);
 
-const GROUPS = { zones:["zones-line"], bands:["bands-fill"], patches:[], change:[],
-                 yatsu:["yatsu-fill"], paddy:["paddy-fill"], hill:["hill"] };
-const dpcColor = ["step", ["get","dpc"], "#d9ead3", 0.01, "#93c47d", 0.1, "#38761d", 1, "#0b3d1f"];
+const GROUPS = { zones:["zones-line"], bands:["bands-fill"], patches:[], change:[], yatsu:["yatsu"], paddy:["paddy-fill"], hill:["hill"] };
+const checked = l => document.querySelector(`input[data-l="${l}"]`).checked;
 
-map.on("load", () => {
-  const add = (id, file) => map.addSource(id, { type:"geojson", data:`data/${file}` });
-  add("zones","zones.geojson"); add("bands","chiba_bands.geojson"); add("yatsu","chiba_yatsu.geojson"); add("paddy","chiba_paddy1976.geojson");
-  map.addLayer({ id:"paddy-fill", type:"fill", source:"paddy", layout:{visibility:"none"}, paint:{ "fill-color":"#5dade2", "fill-opacity":0.45 } });
-  map.addLayer({ id:"bands-fill", type:"fill", source:"bands",
-    paint:{ "fill-color":["match",["get","order"],1,"#e8a33d",2,"#f5d29a","#fbeccd"], "fill-opacity":0.45 } });
-  for (const c of ["tama","kohoku","chiba"]) {
-    add("p-"+c, `patches_${c}.geojson`);
-    map.addLayer({ id:"patches-"+c, type:"fill", source:"p-"+c,
-      paint:{ "fill-color":dpcColor, "fill-opacity":0.85, "fill-outline-color":["case",["get","in_zone"],"#000","rgba(0,0,0,0)"] } });
+// 画像の層は、初めて表示するときに作り、シナリオが変わったときだけ差し替える
+function setImg(id, png, corners, show) {
+  if (show && !map.getSource(id)) {
+    map.addSource(id, { type:"image", url:`data/${png}`, coordinates:corners });
+    map.addLayer({ id, type:"raster", source:id, paint:{ "raster-resampling":"nearest", "raster-fade-duration":0, "raster-opacity":id.startsWith("chg") ? 0.6 : 1 } },
+      id.startsWith("img") ? "slot-img" : "slot-chg");
+    IMGURL[id] = png;
+  } else if (show && IMGURL[id] !== png) {
+    IMGURL[id] = png;
+    map.getSource(id).updateImage({ url:`data/${png}`, coordinates:corners });
   }
-  const addImgs = () => {
-    for (const c of ["tama","kohoku","chiba"]) {
-      if (map.getSource("img-"+c)) continue;
-      const r = SCN[c][document.getElementById("scen").value];
-      map.addSource("img-"+c, { type:"image", url:`data/${r.png}`, coordinates:r.corners });
-      IMGURL[c] = r.png;
-      map.addLayer({ id:"img-"+c, type:"raster", source:"img-"+c, layout:{visibility:"none"},
-        paint:{ "raster-resampling":"nearest", "raster-fade-duration":0 } }, "scen-tama");
-    }
-    showScen();
-  };
-  for (const c of ["tama","kohoku","chiba"]) {
-    add("s-"+c, `scenario_${c}.geojson`);
-    map.addLayer({ id:"scen-"+c, type:"fill", source:"s-"+c, layout:{visibility:"none"}, filter:["==",["get","key"],"base"],
-      paint:{ "fill-color":["match",["get","kind"],"plant","#00c853","#ff1744"], "fill-opacity":0.55 } });
+  if (map.getLayer(id)) map.setLayoutProperty(id, "visibility", show ? "visible" : "none");
+}
+
+// 画面に入ったニュータウンの分だけ読む
+function loadVisible() {
+  if (!SCN || !map.getLayer("slot-img")) return;
+  const v = map.getBounds(); let added = false;
+  for (const c of CODES) {
+    const q = SCN[c].base.corners;
+    if (LOADED.has(c) || q[0][0] > v.getEast() || q[1][0] < v.getWest() || q[2][1] > v.getNorth() || q[0][1] < v.getSouth()) continue;
+    LOADED.add(c); added = true;
+    if (c === "chiba") addChiba();
   }
-  map.addLayer({ id:"yatsu-fill", type:"fill", source:"yatsu", paint:{ "fill-color":"#c0392b", "fill-opacity":0.75 } });
+  if (added) showScen();
+}
+function addChiba() {
+  const vis = l => ({ visibility: checked(l) ? "visible" : "none" });
+  map.addSource("bands", { type:"geojson", data:"data/chiba_bands.geojson" });
+  map.addLayer({ id:"bands-fill", type:"fill", source:"bands", layout:vis("bands"),
+    paint:{ "fill-color":["match",["get","order"],1,"#e8a33d",2,"#f5d29a","#fbeccd"], "fill-opacity":0.45 } }, "slot-img");
+  map.addSource("yatsu", { type:"image", url:"data/yatsu_chiba.png", coordinates:SCN.chiba.base.corners });
+  map.addLayer({ id:"yatsu", type:"raster", source:"yatsu", layout:vis("yatsu"), paint:{ "raster-resampling":"nearest", "raster-fade-duration":0, "raster-opacity":0.75 } }, "slot-chg");
+}
+function addPaddy() {
+  map.addSource("paddy", { type:"geojson", data:"data/chiba_paddy1976.geojson" });
+  map.addLayer({ id:"paddy-fill", type:"fill", source:"paddy", paint:{ "fill-color":"#5dade2", "fill-opacity":0.45 } }, map.getLayer("bands-fill") ? "bands-fill" : "slot-img");
+}
+
+// クリックしたパッチの面積と dPC。形は初めてクリックしたときに読む
+const PATCH = {};
+const loadPatches = c => PATCH[c] ??= fetch(`data/patches_${c}.json`).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).catch(e => { delete PATCH[c]; throw e; });
+const inRing = (x, y, r) => { let h = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++) { const [a, b] = r[i], [d, e] = r[j]; if ((b > y) !== (e > y) && x < (d - a) * (y - b) / (e - b) + a) h = !h; } return h; };
+const hit = (x, y, g) => (g.type === "Polygon" ? [g.coordinates] : g.type === "MultiPolygon" ? g.coordinates : []).some(p => inRing(x, y, p[0]) && !p.slice(1).some(o => inRing(x, y, o)));
+const EMPTY = { type:"FeatureCollection", features:[] };
+let clickNo = 0;
+async function onClick(e) {
+  const no = ++clickNo;
+  map.getSource("sel").setData(EMPTY);
+  if (!SCN || document.getElementById("scen").value !== "base" || !checked("patches")) return;
+  const { lng:x, lat:y } = e.lngLat;
+  const c = CODES.find(c => { const q = SCN[c].base.corners; return x >= q[0][0] && x <= q[1][0] && y <= q[0][1] && y >= q[2][1]; });
+  if (!c) return;
+  map.getCanvas().style.cursor = "progress";
+  try {
+    const f = (await loadPatches(c)).features.find(f => hit(x, y, f.geometry));
+    if (!f || no !== clickNo || document.getElementById("scen").value !== "base") return;
+    map.getSource("sel").setData(f);
+    const p = f.properties;
+    const pop = new maplibregl.Popup().setLngLat(e.lngLat).setHTML(
+      `<b>樹冠パッチ</b><br>面積 ${p.area_ha.toFixed(2)} ha<br>dPC ${p.dpc.toFixed(3)} %<br>${p.in_zone ? "区域にかかる" : "区域の外"}`).addTo(map);
+    pop.on("close", () => { if (no === clickNo) map.getSource("sel").setData(EMPTY); });
+  } catch (err) { console.error("パッチの形を読めませんでした", err); }
+  finally { if (no === clickNo) map.getCanvas().style.cursor = ""; }
+}
+
+map.on("style.load", () => {  // 背景タイルの読み終わりを待たない
+  // 重なりの順を決める空の層: パッチの画像 → 谷津・変える場所 → 区域
+  for (const id of ["slot-img", "slot-chg"]) map.addLayer({ id, type:"background", layout:{visibility:"none"} });
+  map.addSource("sel", { type:"geojson", data:EMPTY });
+  map.addLayer({ id:"sel-line", type:"line", source:"sel", paint:{ "line-color":"#ff9800", "line-width":2.5 } });
+  map.addSource("zones", { type:"geojson", data:"data/zones.geojson" });
   map.addLayer({ id:"zones-line", type:"line", source:"zones", paint:{ "line-color":"#111", "line-width":2.2 } });
-  map.moveLayer("scen-tama"); map.moveLayer("scen-kohoku"); map.moveLayer("scen-chiba"); map.moveLayer("zones-line");
-  if (SCN) addImgs(); else scnReady.then(addImgs);
-
   for (const cb of document.querySelectorAll("input[data-l]")) {
-    const set = () => { GROUPS[cb.dataset.l].forEach(id => map.setLayoutProperty(id, "visibility", cb.checked ? "visible" : "none")); showScen(); };
+    const set = () => {
+      if (cb.dataset.l === "paddy" && cb.checked && !map.getSource("paddy")) addPaddy();
+      GROUPS[cb.dataset.l].forEach(id => map.getLayer(id) && map.setLayoutProperty(id, "visibility", cb.checked ? "visible" : "none"));
+      showScen();
+    };
     cb.onchange = set; set();
   }
-  for (const c of ["tama","kohoku","chiba"]) {
-    map.on("click", "patches-"+c, e => {
-      const p = e.features[0].properties;
-      new maplibregl.Popup().setLngLat(e.lngLat).setHTML(
-        `<b>樹冠パッチ</b><br>面積 ${(+p.area_ha).toFixed(2)} ha<br>dPC ${(+p.dpc).toFixed(3)} %<br>${p.in_zone === true || p.in_zone === "true" ? "区域にかかる" : "区域の外"}`).addTo(map);
-    });
-    map.on("mouseenter", "patches-"+c, () => map.getCanvas().style.cursor = "pointer");
-    map.on("mouseleave", "patches-"+c, () => map.getCanvas().style.cursor = "");
-  }
+  map.on("moveend", loadVisible);
+  map.on("click", onClick);
+  scnReady.then(loadVisible);
 });
 
 document.getElementById("base").onchange = e => {

@@ -9,11 +9,11 @@
 |---|---|---|
 | ニュータウンの区域 | `data/zones.geojson` | 解析に使った3NTの区域 |
 | 千葉: 区域界の帯 | `data/chiba_bands.geojson` | 区域界の内側 0〜100m、外側 0〜100m・100〜250m |
-| 樹冠パッチ | `data/patches_{tama,kohoku,chiba}.geojson` | シジュウカラ（分散距離 400m）の樹冠パッチ。`dpc` はそのパッチを取り除いたときの PC の減り（%、パッチの中＋流れの2成分）。区域＋3km。形は 5m で単純化 |
-| 谷津の斜面林らしい樹冠 | `data/chiba_yatsu.geojson` | 傾斜 5°以上・台地面から 5m 以上低い・1976 年の田から 150m 以内の樹冠（試算用の仮の基準） |
+| 樹冠パッチ | `data/dpc_<NT>_base.png`、`data/patches_{tama,kohoku,chiba}.json` | 表示は 10m の画像。json はクリックしたときだけ読む形と値。シジュウカラ（分散距離 400m）の樹冠パッチ。`dpc` はそのパッチを取り除いたときの PC の減り（%、パッチの中＋流れの2成分）。区域＋3km。形は 5m で単純化 |
+| 谷津の斜面林らしい樹冠 | `data/yatsu_chiba.png` | 傾斜 5°以上・台地面から 5m 以上低い・1976 年の田から 150m 以内の樹冠（試算用の仮の基準） |
 | 1976 年の田 | `data/chiba_paddy1976.geojson` | 国土数値情報 土地利用細分メッシュ 1976 の「田」 |
-| シナリオ | `data/scenario_{tama,kohoku,chiba}.geojson`、`data/scenarios.json` | 改善2つ・退廃2つで変える場所と、シナリオごとの ECA・区域の dPC（`newtown_greennet/36_scenarios.py`） |
-| シナリオの後の dPC | `data/dpc_<NT>_<シナリオ>.png` | シナリオの後に計算し直した各パッチの dPC を4段に塗った画像（EPSG:3857・10m）。容量を抑えるため GeoJSON にしていない |
+| シナリオ | `data/chg_<NT>_<シナリオ>.png`、`data/scenarios.json` | 改善2つ・退廃2つで変える場所と、シナリオごとの ECA・区域の dPC（`newtown_greennet/36_scenarios.py`） |
+| シナリオの後の dPC | `data/dpc_<NT>_<シナリオ>.png` | シナリオの後に計算し直した各パッチの dPC を4段に塗った画像（EPSG:3857・10m、5色のパレット PNG） |
 
 シナリオ（どれも「その場所の緑を全部変えたら」という上限の試算。実際の計画ではない）:
 
@@ -26,7 +26,7 @@
 
 ## 作り方
 
-`newtown_greennet/35_webgis_export.py`（非公開の解析コード）で GeoJSON を書き出した。解析は EPSG:6677、出力は EPSG:4326。
+`newtown_greennet/35_webgis_export.py`（非公開の解析コード）・`36_scenarios.py` で計算・書き出しをし、`37_webgis_light.py` で公開用に軽くした（10m の格子のものは画像、画面に入ったニュータウンと選んだシナリオの分だけ読む）。解析は EPSG:6677、出力は EPSG:4326。
 
 ローカルで見るとき:
 
